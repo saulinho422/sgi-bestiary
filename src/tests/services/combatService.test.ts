@@ -9,6 +9,7 @@ import {
   adjustParticipantTieOrder,
   advanceEncounterTurn,
   createCombatEncounter,
+  previousTurnEncounter,
   removeParticipantsFromEncounter,
   rollEncounterInitiatives,
   setParticipantInitiative,
@@ -285,5 +286,56 @@ describe("Gerenciamento de combate, iniciativa e turnos (Testes 1–4, 13–14)"
     expect(activeId).toBe(enc1.id);
     expect(loaded.find((e) => e.id === enc1.id)?.participants.map((p) => p.itemId)).toEqual(["tok-a"]);
     expect(loaded.find((e) => e.id === enc2.id)?.participants.map((p) => p.itemId)).toEqual(["tok-b"]);
+  });
+
+  it("previousTurnEncounter recua turnos na ordem de iniciativa e decrementa rodada após wrap", () => {
+    const instA = createTokenInstanceFromSheet({
+      sheet: goblin,
+      boundItemId: "tok-prev-a",
+      sceneId: "scene-prev",
+    });
+    const instB = createTokenInstanceFromSheet({
+      sheet: npc,
+      boundItemId: "tok-prev-b",
+      sceneId: "scene-prev",
+    });
+    const map = new Map([
+      ["tok-prev-a", instA],
+      ["tok-prev-b", instB],
+    ]);
+    const localSheetsById = new Map([
+      [goblin.id, goblin],
+      [npc.id, npc],
+    ]);
+
+    let enc = createCombatEncounter({ sceneId: "scene-prev", name: "Teste" });
+    enc = addParticipantsToEncounter(enc, ["tok-prev-a", "tok-prev-b"], map, localSheetsById).encounter;
+    enc = setParticipantInitiative(enc, "tok-prev-a", 18);
+    enc = setParticipantInitiative(enc, "tok-prev-b", 10);
+    enc = startEncounterCombat(enc, map, localSheetsById);
+    expect(enc.activeParticipantItemId).toBe("tok-prev-a");
+    expect(enc.round).toBe(1);
+
+    // Avança para tok-prev-b e depois wrap para Rodada 2 tok-prev-a
+    enc = advanceEncounterTurn(enc, [instA, instB], localSheetsById).encounter;
+    expect(enc.activeParticipantItemId).toBe("tok-prev-b");
+    enc = advanceEncounterTurn(enc, [instA, instB], localSheetsById).encounter;
+    expect(enc.activeParticipantItemId).toBe("tok-prev-a");
+    expect(enc.round).toBe(2);
+
+    // Recua da Rodada 2 item 0 -> Rodada 1 último item
+    enc = previousTurnEncounter(enc, [instA, instB], localSheetsById);
+    expect(enc.activeParticipantItemId).toBe("tok-prev-b");
+    expect(enc.round).toBe(1);
+
+    // Recua novamente -> Rodada 1 primeiro item
+    enc = previousTurnEncounter(enc, [instA, instB], localSheetsById);
+    expect(enc.activeParticipantItemId).toBe("tok-prev-a");
+    expect(enc.round).toBe(1);
+
+    // Recuar no início da Rodada 1 não deixa round < 1
+    enc = previousTurnEncounter(enc, [instA, instB], localSheetsById);
+    expect(enc.activeParticipantItemId).toBe("tok-prev-b");
+    expect(enc.round).toBe(1);
   });
 });

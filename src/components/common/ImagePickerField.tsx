@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { FolderOpen, Image as ImageIcon, Trash2, Upload } from "lucide-react";
 import type { ImageReference } from "@/domain/entities/sheet";
 import { isSafeImageUrl } from "@/domain/schemas/sheetSchema";
@@ -29,42 +30,63 @@ export function ImagePickerField({
 }) {
   const previewUrl = getResolvedImageSrcFromRef(value);
   const urlString = typeof value === "string" ? value : value?.url ?? "";
+  const externalDraft = urlString.startsWith("data:") ? "" : urlString;
+
+  const [urlDraft, setUrlDraft] = useState(externalDraft);
+  const [focused, setFocused] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focused) {
+      setUrlDraft(externalDraft);
+      setErrorMsg(null);
+    }
+  }, [externalDraft, focused]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setErrorMsg(null);
     if (file.size > 2 * 1024 * 1024) {
-      alert("Para manter a biblioteca leve, selecione imagens de até 2 MB ou utilize Assets do Owlbear Rodeo / URL HTTPS.");
+      setErrorMsg(
+        "Arquivo excede 2 MB. Use uma imagem menor, Assets do Owlbear ou URL HTTPS.",
+      );
+      e.target.value = "";
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       if (isSafeImageUrl(result)) {
+        setUrlDraft("");
         onChange({
           url: result,
           name: file.name,
           mime: file.type || "image/png",
         });
+      } else {
+        setErrorMsg("Formato de imagem inválido ou não suportado.");
       }
     };
     reader.readAsDataURL(file);
   };
 
   const handlePickObr = async () => {
+    setErrorMsg(null);
     const asset = await pickImageFromObrAssets(searchHint);
     if (asset) {
+      setUrlDraft(asset.url);
       onChange(asset);
     }
   };
 
   return (
     <div className="space-y-1.5">
-      <label className="block text-[11px] font-medium text-stone-600 dark:text-slate-300">
+      <label className="block text-[11px] font-semibold text-[var(--sgi-muted)]">
         {label}
       </label>
-      <div className="flex items-center gap-2">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-300 bg-stone-100 dark:border-slate-700 dark:bg-slate-800">
+      <div className="flex items-center gap-2.5">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)]">
           {previewUrl ? (
             <img
               src={previewUrl}
@@ -72,41 +94,52 @@ export function ImagePickerField({
               className="h-full w-full object-cover"
             />
           ) : (
-            <ImageIcon className="h-5 w-5 text-stone-400" />
+            <ImageIcon className="h-5 w-5 text-[var(--sgi-muted)] opacity-60" />
           )}
         </div>
 
         <div className="min-w-0 flex-1 space-y-1">
           <input
             type="url"
-            value={urlString.startsWith("data:") ? "" : urlString}
+            value={urlDraft}
+            aria-label={label}
             placeholder={
               urlString.startsWith("data:")
                 ? "Imagem embutida (ou cole URL HTTPS)"
                 : "https://... (CORS habilitado)"
             }
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
             onChange={(e) => {
-              const raw = e.target.value.trim();
-              if (!raw) {
+              const raw = e.target.value;
+              const trimmed = raw.trim();
+              setUrlDraft(raw);
+              if (!trimmed) {
+                setErrorMsg(null);
                 onChange(null);
-              } else if (isSafeImageUrl(raw)) {
-                onChange(raw);
+                return;
+              }
+              if (isSafeImageUrl(trimmed)) {
+                setErrorMsg(null);
+                onChange(trimmed);
+              } else {
+                setErrorMsg("Informe uma URL http(s) ou caminho relativo válido.");
               }
             }}
-            className="w-full rounded border border-stone-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2 py-1 text-xs text-[var(--sgi-text)] placeholder:text-[var(--sgi-muted)] focus:border-[var(--sgi-crimson)] focus:outline-none"
           />
           <div className="flex flex-wrap items-center gap-1.5">
             {isObrAvailable() && (
               <button
                 type="button"
                 onClick={handlePickObr}
-                className="inline-flex items-center gap-1 rounded border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-amber)]/45 bg-[var(--sgi-amber)]/12 px-2 py-0.5 text-[11px] font-medium text-[var(--sgi-amber)] hover:bg-[var(--sgi-amber)]/20"
               >
                 <FolderOpen className="h-3 w-3" />
                 Owlbear Assets
               </button>
             )}
-            <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-stone-300 bg-stone-50 px-2 py-0.5 text-[11px] font-medium text-stone-700 hover:bg-stone-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <label className="sgi-btn-press inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]">
               <Upload className="h-3 w-3" />
               Arquivo
               <input
@@ -119,13 +152,25 @@ export function ImagePickerField({
             {previewUrl && (
               <button
                 type="button"
-                onClick={() => onChange(null)}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                onClick={() => {
+                  setUrlDraft("");
+                  setErrorMsg(null);
+                  onChange(null);
+                }}
+                className="sgi-btn-press inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--sgi-crimson-ink)] hover:bg-[var(--sgi-crimson)]/12"
               >
                 <Trash2 className="h-3 w-3" /> Limpar
               </button>
             )}
           </div>
+          {errorMsg && (
+            <p
+              role="alert"
+              className="text-[11px] font-medium text-[var(--sgi-crimson-ink)]"
+            >
+              {errorMsg}
+            </p>
+          )}
         </div>
       </div>
     </div>

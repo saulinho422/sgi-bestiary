@@ -11,17 +11,22 @@ import {
   mutateInstanceStats,
   readPublicProjectionFromItem,
 } from "@/services/instanceService";
+import { subscribeRollEvents } from "@/integrations/dice/diceService";
 import {
   bindItemsToSheet,
   closeModalById,
   ensureSceneScopeId,
   syncInstancesToObrItems,
 } from "@/integrations/owlbear/obrBridge";
-import { storageProvider } from "@/integrations/storage/dexieRepository";
+import {
+  storageProvider,
+  subscribeDbSync,
+} from "@/integrations/storage/dexieRepository";
+import { useBestiaryStore } from "@/stores/useBestiaryStore";
 import { getPluginId } from "@/utils/pluginId";
 import { applyDomTheme, resolveDarkMode } from "@/utils/themeSync";
 import { DiceRollerBar } from "@/components/common/DiceRollerBar";
-import { Badge } from "@/components/common/UiPrimitives";
+import { Badge, SkeletonList } from "@/components/common/UiPrimitives";
 import { CreatureStatBlock } from "@/components/sheets/CreatureStatBlock";
 import { PlayerPublicSheetView } from "@/components/sheets/PlayerPublicSheetView";
 import { SheetEditorForm } from "@/components/sheets/SheetEditorForm";
@@ -52,9 +57,22 @@ export function ModalApp() {
   const [selectedBindId, setSelectedBindId] = useState("");
   const [rememberMapping, setRememberMapping] = useState(false);
 
+  // Conecta eventos de rolagem para o DiceRollerBar da janela modal
+  useEffect(() => {
+    const unsubRoll = subscribeRollEvents((entry) => {
+      useBestiaryStore.setState((state) => ({
+        rollLog: [entry, ...state.rollLog].slice(0, 40),
+      }));
+    });
+    return unsubRoll;
+  }, []);
+
   useEffect(() => {
     let mounted = true;
-    const init = async () => {
+    let unsubDb: (() => void) | undefined;
+    let unsubItems: (() => void) | undefined;
+
+    const loadModalData = async () => {
       const cfg = await storageProvider.settings.getSettings();
       const dark = await resolveDarkMode(cfg.ui.theme);
       applyDomTheme(dark, cfg.ui.fontSize);
@@ -65,6 +83,7 @@ export function ModalApp() {
       if (!mounted) return;
       setRole(playerRole);
       setSceneId(scId);
+      useBestiaryStore.setState({ role: playerRole, sceneId: scId, settings: cfg });
 
       if (view === "bind") {
         const allSheets = await storageProvider.library.listSheets();
@@ -75,7 +94,7 @@ export function ModalApp() {
             : [];
         if (!mounted) return;
         setSheets(allSheets);
-        setSelectedBindId(allSheets[0]?.id ?? "");
+        setSelectedBindId((prev) => prev || (allSheets[0]?.id ?? ""));
         setTargetItems(items);
         setLoading(false);
         return;
@@ -88,37 +107,57 @@ export function ModalApp() {
           const proj = items[0] ? readPublicProjectionFromItem(items[0]) : null;
           if (mounted) setPlayerProjection(proj);
         }
+        if (OBR.isAvailable && itemId && !unsubItems) {
+          unsubItems = OBR.scene.items.onChange((items) => {
+            const match = items.find((i) => i.id === itemId);
+            if (!mounted) return;
+            setPlayerProjection(
+              match ? readPublicProjectionFromItem(match) : null,
+            );
+          });
+        }
         if (mounted) setLoading(false);
         return;
       }
 
       // GM carregando instância e ficha autoritativa local
-      const [allSheets, inst] = await Promise.all([
-        storageProvider.library.listSheets(),
-        itemId
-          ? storageProvider.instances.getInstance(itemId, scId)
-          : Promise.resolve(undefined),
-      ]);
-      const targetSheet =
-        allSheets.find((s) => s.id === (initialSheetId || inst?.templateId)) ??
-        null;
+      const reloadGmData = async () => {
+        const [allSheets, inst] = await Promise.all([
+          storageProvider.library.listSheets(),
+          itemId
+            ? storageProvider.instances.getInstance(itemId, scId)
+            : Promise.resolve(undefined),
+        ]);
+        const targetSheet =
+          allSheets.find((s) => s.id === (initialSheetId || inst?.templateId)) ??
+          null;
 
-      if (!mounted) return;
-      setSheets(allSheets);
-      setInstance(inst ?? null);
-      setSheet(targetSheet);
-      setLoading(false);
+        if (!mounted) return;
+        setSheets(allSheets);
+        setInstance(inst ?? null);
+        setSheet(targetSheet);
+        setLoading(false);
+      };
+
+      await reloadGmData();
+      if (!unsubDb) {
+        unsubDb = subscribeDbSync(() => {
+          void reloadGmData();
+        });
+      }
     };
 
     if (OBR.isAvailable) {
-      if (OBR.isReady) void init();
-      else OBR.onReady(() => void init());
+      if (OBR.isReady) void loadModalData();
+      else OBR.onReady(() => void loadModalData());
     } else {
-      void init();
+      void loadModalData();
     }
 
     return () => {
       mounted = false;
+      unsubDb?.();
+      unsubItems?.();
     };
   }, [view, initialSheetId, itemId, itemIdsParam]);
 
@@ -141,21 +180,22 @@ export function ModalApp() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-(--sgi-bg) text-xs text-(--sgi-text)">
-        Carregando janela...
+      <div className="flex h-dvh flex-col bg-[var(--sgi-bg)] p-4 text-xs text-[var(--sgi-text)]">
+        <SkeletonList rows={5} />
       </div>
     );
   }
 
   if (view === "bind") {
     return (
-      <div className="flex h-screen flex-col bg-(--sgi-bg) p-4 text-xs text-(--sgi-text)">
-        <div className="mb-3 flex items-center justify-between border-b border-stone-300 pb-2 dark:border-slate-700">
+      <div className="flex h-dvh flex-col bg-[var(--sgi-bg)] p-4 text-xs text-[var(--sgi-text)]">
+        <div className="mb-3 flex items-center justify-between border-b border-[var(--sgi-border)] pb-2">
           <div>
-            <h1 className="text-sm font-bold">
-              Vincular Ficha a {targetItems.length} Token(s)
+            <h1 className="text-sm font-bold text-[var(--sgi-text)]">
+              Vincular Ficha a{" "}
+              <span className="sgi-num">{targetItems.length}</span> Token(s)
             </h1>
-            <p className="text-[11px] text-stone-500 dark:text-slate-400">
+            <p className="text-[11px] text-[var(--sgi-muted)]">
               Cada token receberá sua própria instância independente.
             </p>
           </div>
@@ -163,20 +203,20 @@ export function ModalApp() {
             type="button"
             onClick={handleClose}
             aria-label="Fechar"
-            className="rounded p-1 hover:bg-stone-200 dark:hover:bg-slate-800"
+            className="sgi-btn-press rounded p-1 text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="relative mb-2">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sgi-muted)]" />
           <input
             type="search"
             value={bindSearch}
             onChange={(e) => setBindSearch(e.target.value)}
             placeholder="Buscar ficha da biblioteca..."
-            className="w-full rounded border border-stone-300 bg-white py-1.5 pl-7 pr-2 dark:border-slate-700 dark:bg-slate-900"
+            className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] py-1.5 pl-7 pr-2 text-[var(--sgi-text)] placeholder:text-[var(--sgi-muted)] focus:border-[var(--sgi-crimson)] focus:outline-none"
           />
         </div>
 
@@ -193,8 +233,8 @@ export function ModalApp() {
                 onClick={() => setSelectedBindId(sh.id)}
                 className={
                   selected
-                    ? "flex w-full items-center justify-between gap-2 rounded-lg border-2 border-amber-500 bg-amber-50/70 p-2 text-left dark:bg-slate-800"
-                    : "flex w-full items-center justify-between gap-2 rounded-lg border border-stone-300 bg-white/80 p-2 text-left hover:border-stone-400 dark:border-slate-800 dark:bg-slate-900"
+                    ? "sgi-btn-press flex w-full items-center justify-between gap-2 rounded-lg border-2 border-[var(--sgi-crimson)] bg-[var(--sgi-surface-elevated)] p-2 text-left"
+                    : "sgi-btn-press flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-2 text-left hover:border-[var(--sgi-border-strong)]"
                 }
               >
                 <div className="flex min-w-0 items-center gap-2">
@@ -206,13 +246,21 @@ export function ModalApp() {
                     />
                   )}
                   <div className="min-w-0">
-                    <div className="truncate font-bold">{sh.name}</div>
-                    <div className="flex items-center gap-2 text-[11px] text-stone-500">
-                      <Badge variant={sh.kind}>{sh.kind}</Badge>
-                      <span className="inline-flex items-center gap-0.5">
+                    <div className="truncate font-bold text-[var(--sgi-text)]">
+                      {sh.name}
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] text-[var(--sgi-muted)]">
+                      <Badge variant={sh.kind}>
+                        {sh.kind === "monster"
+                          ? "Monstro"
+                          : sh.kind === "npc"
+                            ? "NPC"
+                            : "PJ"}
+                      </Badge>
+                      <span className="sgi-num inline-flex items-center gap-0.5 text-[var(--sgi-cobalt)]">
                         <Shield className="h-3 w-3" /> {sh.armorClass.value}
                       </span>
-                      <span className="inline-flex items-center gap-0.5">
+                      <span className="sgi-num inline-flex items-center gap-0.5 text-[var(--sgi-crimson-ink)]">
                         <Heart className="h-3 w-3" /> {sh.hitPoints.maximum}
                       </span>
                     </div>
@@ -223,12 +271,13 @@ export function ModalApp() {
           })}
         </div>
 
-        <div className="mt-3 space-y-2 border-t border-stone-300 pt-3 dark:border-slate-700">
-          <label className="flex items-center gap-2 text-[11px]">
+        <div className="mt-3 space-y-2 border-t border-[var(--sgi-border)] pt-3">
+          <label className="flex items-center gap-2 text-[11px] text-[var(--sgi-muted)]">
             <input
               type="checkbox"
               checked={rememberMapping}
               onChange={(e) => setRememberMapping(e.target.checked)}
+              className="accent-[var(--sgi-crimson)]"
             />
             <span>
               Reconhecer automaticamente novos tokens com esta mesma imagem
@@ -238,7 +287,7 @@ export function ModalApp() {
             <button
               type="button"
               onClick={handleClose}
-              className="rounded border border-stone-300 px-3 py-1.5 dark:border-slate-700"
+              className="sgi-btn-press rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-3 py-1.5 text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
             >
               Cancelar
             </button>
@@ -255,7 +304,7 @@ export function ModalApp() {
                 });
                 handleClose();
               }}
-              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md bg-[var(--sgi-emerald)] px-3 py-1.5 font-semibold text-white hover:opacity-90 disabled:opacity-50"
             >
               <Link2 className="h-3.5 w-3.5" /> Confirmar Vínculo
             </button>
@@ -266,15 +315,15 @@ export function ModalApp() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-(--sgi-bg) text-(--sgi-text)">
-      <header className="flex shrink-0 items-center justify-between border-b border-stone-300 bg-(--sgi-surface) px-4 py-2 dark:border-slate-800">
-        <span className="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-slate-400">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--sgi-bg)] text-[var(--sgi-text)]">
+      <header className="flex shrink-0 items-center justify-between border-b border-[var(--sgi-border)] bg-[var(--sgi-surface)] px-4 py-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-[var(--sgi-muted)]">
           SGI Bestiary — Visualização Expandida
         </span>
         <button
           type="button"
           onClick={handleClose}
-          className="inline-flex items-center gap-1 rounded border border-stone-300 px-2 py-0.5 text-xs hover:bg-stone-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2.5 py-0.5 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-surface-elevated)]"
         >
           <X className="h-3.5 w-3.5" /> Fechar
         </button>
@@ -288,7 +337,7 @@ export function ModalApp() {
               rollMode={rollMode}
             />
           ) : (
-            <div className="p-8 text-center text-xs text-stone-500">
+            <div className="rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-8 text-center text-xs text-[var(--sgi-muted)]">
               Ficha indisponível ou restrita ao Mestre.
             </div>
           )
@@ -357,12 +406,36 @@ export function ModalApp() {
             onConsumeResource={
               instance
                 ? async (featureId, delta) => {
+                    const featureGroups = [
+                      sheet.traits,
+                      sheet.actions,
+                      sheet.bonusActions,
+                      sheet.reactions,
+                      sheet.legendaryActions,
+                      sheet.lairActions,
+                      sheet.mythicActions,
+                      sheet.spells,
+                      sheet.resources,
+                      sheet.equipment,
+                      sheet.customFeatures,
+                    ];
+                    const matched = featureGroups
+                      .flat()
+                      .find((f) => f.id === featureId);
+                    const maxUses =
+                      typeof matched?.maxUses === "number" && matched.maxUses >= 0
+                        ? matched.maxUses
+                        : null;
                     const current = instance.consumedResources[featureId] ?? 0;
+                    const unclamped = Math.max(0, current + delta);
+                    const nextUsed =
+                      maxUses !== null ? Math.min(maxUses, unclamped) : unclamped;
+
                     const updated: TokenInstance = {
                       ...instance,
                       consumedResources: {
                         ...instance.consumedResources,
-                        [featureId]: Math.max(0, current + delta),
+                        [featureId]: nextUsed,
                       },
                       updatedAt: new Date().toISOString(),
                     };
@@ -373,7 +446,7 @@ export function ModalApp() {
             }
           />
         ) : (
-          <div className="p-8 text-center text-xs text-stone-500">
+          <div className="rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-8 text-center text-xs text-[var(--sgi-muted)]">
             Ficha não encontrada na biblioteca local.
           </div>
         )}

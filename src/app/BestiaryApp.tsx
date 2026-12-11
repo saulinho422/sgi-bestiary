@@ -14,7 +14,7 @@ import { useBestiaryStore } from "@/stores/useBestiaryStore";
 import { resolveAppPath } from "@/utils/assetUrls";
 import { cn } from "@/utils/cn";
 import { applyDomTheme, resolveDarkMode } from "@/utils/themeSync";
-import { Badge } from "@/components/common/UiPrimitives";
+import { Badge, SkeletonList } from "@/components/common/UiPrimitives";
 import { DiceRollerBar } from "@/components/common/DiceRollerBar";
 import { LibraryPanel } from "@/components/library/LibraryPanel";
 import { SceneTokensPanel } from "@/components/tokens/SceneTokensPanel";
@@ -31,7 +31,11 @@ export type PrimaryTab =
   | "import-export"
   | "settings";
 
-const TABS: Array<{ id: PrimaryTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+const TABS: Array<{
+  id: PrimaryTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
   { id: "library", label: "Biblioteca", icon: BookOpen },
   { id: "scene", label: "Cena", icon: MapPin },
   { id: "combat", label: "Combate", icon: Swords },
@@ -130,20 +134,22 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
   return (
     <div
       className={cn(
-        "flex h-screen flex-col overflow-hidden bg-(--sgi-bg) text-(--sgi-text)",
+        "flex h-dvh flex-col overflow-hidden bg-[var(--sgi-bg)] text-[var(--sgi-text)]",
         settings.ui.density === "comfortable" ? "leading-relaxed" : "leading-snug",
       )}
     >
-      {/* Cabeçalho compacto */}
-      <header className="shrink-0 border-b border-stone-300/80 bg-(--sgi-surface) px-2.5 pt-2 dark:border-slate-800">
+      {/* Cabeçalho Obsidian Grimoire */}
+      <header className="shrink-0 border-b border-[var(--sgi-border)] bg-[var(--sgi-surface)] px-2.5 pt-2">
         <div className="mb-1.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <img
-              src={resolveAppPath("icon.svg")}
-              alt="SGI"
-              className="h-5 w-5 rounded bg-red-900/90 p-0.5 text-amber-300"
-            />
-            <span className="text-sm font-extrabold tracking-tight">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--sgi-crimson)]/40 bg-[var(--sgi-crimson)]">
+              <img
+                src={resolveAppPath("icon.svg")}
+                alt="SGI"
+                className="h-4 w-4"
+              />
+            </div>
+            <span className="text-sm font-extrabold tracking-tight text-[var(--sgi-text)]">
               SGI Bestiary
             </span>
           </div>
@@ -152,7 +158,11 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
             <Badge variant={role === "GM" ? "warning" : "accent"}>
               {role === "GM" ? "Mestre" : "Jogador"}
             </Badge>
-            <Badge variant={obrConnected ? (sceneReady ? "success" : "default") : "default"}>
+            <Badge
+              variant={
+                obrConnected ? (sceneReady ? "success" : "default") : "default"
+              }
+            >
               {obrConnected
                 ? sceneReady
                   ? "Cena Ativa"
@@ -162,8 +172,11 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
           </div>
         </div>
 
-        {/* Navegação principal */}
-        <nav aria-label="Seções principais" className="flex gap-1 overflow-x-auto pb-1.5">
+        {/* Navegação principal segmentada */}
+        <nav
+          aria-label="Seções principais"
+          className="mb-1.5 flex gap-1 overflow-x-auto rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-inset)] p-1"
+        >
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id && !inlineInspect;
@@ -176,21 +189,35 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
                   setActiveTab(tab.id);
                 }}
                 className={cn(
-                  "inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition",
+                  "sgi-btn-press inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors",
                   active
-                    ? "bg-red-800 text-white shadow-sm dark:bg-red-700"
-                    : "text-stone-600 hover:bg-stone-200/80 dark:text-slate-300 dark:hover:bg-slate-800",
+                    ? "bg-[var(--sgi-crimson)] text-white"
+                    : "text-[var(--sgi-muted)] hover:bg-[var(--sgi-surface-elevated)] hover:text-[var(--sgi-text)]",
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
                 <span>{tab.label}</span>
                 {tab.id === "scene" && sceneCount > 0 && (
-                  <span className="rounded-full bg-black/20 px-1 text-[10px]">
+                  <span
+                    className={cn(
+                      "sgi-num rounded-full px-1.5 text-[10px]",
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-[var(--sgi-surface-elevated)] text-[var(--sgi-text)]",
+                    )}
+                  >
                     {sceneCount}
                   </span>
                 )}
                 {tab.id === "combat" && combatCount > 0 && (
-                  <span className="rounded-full bg-black/20 px-1 text-[10px]">
+                  <span
+                    className={cn(
+                      "sgi-num rounded-full px-1.5 text-[10px]",
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-[var(--sgi-surface-elevated)] text-[var(--sgi-text)]",
+                    )}
+                  >
                     {combatCount}
                   </span>
                 )}
@@ -205,12 +232,12 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
         <div
           role="status"
           className={cn(
-            "mx-2.5 mt-2 flex shrink-0 items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[11px] font-medium",
+            "mx-2.5 mt-2 flex shrink-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium",
             toast.variant === "error"
-              ? "border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-200"
+              ? "border-[var(--sgi-crimson)]/50 bg-[var(--sgi-crimson)]/15 text-[var(--sgi-crimson-ink)]"
               : toast.variant === "success"
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
-                : "border-amber-500/40 bg-amber-500/15 text-amber-900 dark:text-amber-200",
+                ? "border-[#24875E]/50 bg-[#2FA877]/15 text-[var(--sgi-emerald)]"
+                : "border-[var(--sgi-amber)]/50 bg-[var(--sgi-amber)]/15 text-[var(--sgi-amber)]",
           )}
         >
           <span className="truncate">{toast.message}</span>
@@ -228,15 +255,13 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
       {/* Área de conteúdo rolável */}
       <main className="flex-1 overflow-y-auto px-2.5 py-2.5">
         {!initialized ? (
-          <div className="flex h-40 items-center justify-center text-xs text-stone-500 dark:text-slate-400">
-            Carregando grimório SGI Bestiary...
-          </div>
+          <SkeletonList rows={5} />
         ) : inlineInspect ? (
           <div className="space-y-2">
             <button
               type="button"
               onClick={() => setInlineInspect(null)}
-              className="inline-flex items-center gap-1 rounded border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100 dark:border-slate-700 dark:hover:bg-slate-800"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2.5 py-1 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />{" "}
               {activeTab === "combat"
@@ -268,7 +293,7 @@ export function BestiaryApp({ initialTab = "library" }: { initialTab?: PrimaryTa
                 rollMode={rollMode}
               />
             ) : (
-              <div className="rounded border border-stone-300 p-4 text-center text-xs text-stone-500 dark:border-slate-700">
+              <div className="rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-4 text-center text-xs text-[var(--sgi-muted)]">
                 Ficha não disponível para visualização.
               </div>
             )}

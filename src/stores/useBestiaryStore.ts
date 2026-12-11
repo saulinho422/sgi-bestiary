@@ -18,6 +18,7 @@ import {
   advanceEncounterTurn,
   buildInitiativeStateFromEncounter,
   createCombatEncounter,
+  previousTurnEncounter,
   reconcileEncounterWithValidItems,
   removeParticipantsFromEncounter,
   resetEncounterInitiatives,
@@ -128,6 +129,7 @@ interface BestiaryStoreState {
     initialParticipantIds?: string[],
   ) => Promise<CombatEncounter>;
   selectEncounter: (encounterId: string) => Promise<void>;
+  renameEncounter: (encounterId: string, name: string) => Promise<void>;
   deleteEncounter: (encounterId: string) => Promise<void>;
   addParticipantsToCombat: (itemIds: string[]) => Promise<void>;
   removeParticipantsFromCombat: (itemIds: string[]) => Promise<void>;
@@ -138,7 +140,9 @@ interface BestiaryStoreState {
     onlyItemIds?: string[];
   }) => Promise<void>;
   startCombat: () => Promise<void>;
+  toggleCombatPaused: () => Promise<void>;
   nextTurn: () => Promise<void>;
+  previousTurn: () => Promise<void>;
   resetInitiative: () => Promise<void>;
 }
 
@@ -898,12 +902,37 @@ export const useBestiaryStore = create<BestiaryStoreState>((set, get) => ({
 
   async consumeResource(itemId, featureId, delta) {
     if (get().role !== "GM") return;
-    const { instances } = get();
+    const { instances, sheets } = get();
     const target = instances.find((i) => i.boundItemId === itemId);
     if (!target) return;
 
+    const sheet = sheets.find((s) => s.id === target.templateId);
+    const featureGroups = sheet
+      ? [
+          sheet.traits,
+          sheet.actions,
+          sheet.bonusActions,
+          sheet.reactions,
+          sheet.legendaryActions,
+          sheet.lairActions,
+          sheet.mythicActions,
+          sheet.spells,
+          sheet.resources,
+          sheet.equipment,
+          sheet.customFeatures,
+        ]
+      : [];
+    const matchedFeature = featureGroups
+      .flat()
+      .find((f) => f.id === featureId);
+    const maxUses =
+      typeof matchedFeature?.maxUses === "number" && matchedFeature.maxUses >= 0
+        ? matchedFeature.maxUses
+        : null;
+
     const currentUsed = target.consumedResources[featureId] ?? 0;
-    const nextUsed = Math.max(0, currentUsed + delta);
+    const unclamped = Math.max(0, currentUsed + delta);
+    const nextUsed = maxUses !== null ? Math.min(maxUses, unclamped) : unclamped;
     const updated: TokenInstance = {
       ...target,
       consumedResources: {
@@ -959,6 +988,32 @@ export const useBestiaryStore = create<BestiaryStoreState>((set, get) => ({
     await syncActiveEncounterToSceneMetadata(created, instancesByItemId, sheetsById);
     get().showToast(`Combate "${created.name}" criado.`, "success");
     return created;
+  },
+
+  async renameEncounter(encounterId, name) {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const { encounters, instances, sheets } = get();
+    const target = encounters.find((e) => e.id === encounterId);
+    if (!target) return;
+    const updated: CombatEncounter = {
+      ...target,
+      name: trimmed,
+      updatedAt: new Date().toISOString(),
+    };
+    await storageProvider.encounters.saveEncounter(updated);
+    const nextEncounters = encounters.map((e) =>
+      e.id === encounterId ? updated : e,
+    );
+    set({ encounters: nextEncounters });
+    if (get().activeEncounterId === encounterId) {
+      await syncActiveEncounterToSceneMetadata(
+        updated,
+        new Map(instances.map((i) => [i.boundItemId, i])),
+        new Map(sheets.map((s) => [s.id, s])),
+      );
+    }
+    get().showToast(`Combate renomeado para "${trimmed}".`, "info");
   },
 
   async selectEncounter(encounterId) {
@@ -1193,6 +1248,57 @@ export const useBestiaryStore = create<BestiaryStoreState>((set, get) => ({
       initiative: computeSummaryForEncounter(updated, instances, sheets),
     });
     await syncActiveEncounterToSceneMetadata(updated, instancesByItemId, sheetsById);
+  },
+
+  async toggleCombatPaused() {
+    const { encounters, activeEncounterId, instances, sheets } = get();
+    const target = getActiveEncounter(encounters, activeEncounterId);
+    if (!target || target.participants.length === 0) return;
+
+    const instancesByItemId = new Map(instances.map((i) => [i.boundItemId, i]));
+    const sheetsById = new Map(sheets.map((s) => [s.id, s]));
+    const updated: CombatEncounter = target.active
+      ? {
+          ...target,
+          active: false,
+          updatedAt: new Date().toISOString(),
+        }
+      : target.activeParticipantItemId
+        ? {
+            ...target,
+            active: true,
+            updatedAt: new Date().toISOString(),
+          }
+        : startEncounterCombat(target, instancesByItemId, sheetsById);
+
+    await storageProvider.encounters.saveEncounter(updated);
+    set({
+      encounters: encounters.map((e) => (e.id === updated.id ? updated : e)),
+      initiative: computeSummaryForEncounter(updated, instances, sheets),
+    });
+    await syncActiveEncounterToSceneMetadata(updated, instancesByItemId, sheetsById);
+  },
+
+  async previousTurn() {
+    const { encounters, activeEncounterId, instances, sheets } = get();
+    const target = getActiveEncounter(encounters, activeEncounterId);
+    if (!target || target.participants.length === 0) return;
+
+    const sheetsById = new Map(sheets.map((s) => [s.id, s]));
+    const updatedEncounter = previousTurnEncounter(target, instances, sheetsById);
+    await storageProvider.encounters.saveEncounter(updatedEncounter);
+    const nextEncounters = encounters.map((e) =>
+      e.id === updatedEncounter.id ? updatedEncounter : e,
+    );
+    set({
+      encounters: nextEncounters,
+      initiative: computeSummaryForEncounter(updatedEncounter, instances, sheets),
+    });
+    await syncActiveEncounterToSceneMetadata(
+      updatedEncounter,
+      new Map(instances.map((i) => [i.boundItemId, i])),
+      sheetsById,
+    );
   },
 
   async nextTurn() {

@@ -1,59 +1,136 @@
+@import "@fontsource/outfit/latin-400.css";
+@import "@fontsource/outfit/latin-500.css";
+@import "@fontsource/outfit/latin-600.css";
+@import "@fontsource/outfit/latin-700.css";
+@import "@fontsource/outfit/latin-800.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-600.css";
+@import "@fontsource/jetbrains-mono/latin-700.css";
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@layer base {
-  :root {
-    --sgi-bg: #f6f4ef;
-    --sgi-surface: #ffffff;
-    --sgi-surface-alt: #ede9e0;
-    --sgi-border: #d8d1c5;
-    --sgi-text: #1c1917;
-    --sgi-text-muted: #57534e;
-    --sgi-accent: #991b1b;
-    --sgi-accent-hover: #7f1d1d;
-    --sgi-gold: #b45309;
-    color-scheme: light;
-  }
+:root {
+  color-scheme: light;
+  --sgi-bg: #F4F1EA;
+  --sgi-surface: #FCFBF8;
+  --sgi-surface-elevated: #FFFFFF;
+  --sgi-inset: #EAE5DB;
+  --sgi-border: #D8D1C4;
+  --sgi-border-strong: #C2B9A8;
+  --sgi-text: #1C1A17;
+  --sgi-muted: #645E54;
+  --sgi-crimson: #A62C2C;
+  --sgi-crimson-hover: #8E2323;
+  --sgi-crimson-ink: #8E2323;
+  --sgi-emerald: #24875E;
+  --sgi-amber: #C48222;
+  --sgi-cobalt: #3B77C7;
+  --sgi-accent: #A62C2C;
+}
 
-  .dark {
-    --sgi-bg: #12131c;
-    --sgi-surface: #1b1d29;
-    --sgi-surface-alt: #242736;
-    --sgi-border: #32364a;
-    --sgi-text: #f3f4f6;
-    --sgi-text-muted: #9ca3af;
-    --sgi-accent: #dc2626;
-    --sgi-accent-hover: #ef4444;
-    --sgi-gold: #f59e0b;
-    color-scheme: dark;
-  }
+.dark {
+  color-scheme: dark;
+  --sgi-bg: #0F1115;
+  --sgi-surface: #161920;
+  --sgi-surface-elevated: #1D212B;
+  --sgi-inset: #12151B;
+  --sgi-border: #282D3A;
+  --sgi-border-strong: #373E4F;
+  --sgi-text: #F1F3F7;
+  --sgi-muted: #939BAD;
+  --sgi-crimson: #C23B3B;
+  --sgi-crimson-hover: #D14A4A;
+  --sgi-crimson-ink: #EE8B8B;
+  --sgi-emerald: #2FA877;
+  --sgi-amber: #D49535;
+  --sgi-cobalt: #4A8FE7;
+  --sgi-accent: #C23B3B;
+}
 
-  html,
-  body,
-  #root {
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    background-color: var(--sgi-bg);
-    color: var(--sgi-text);
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--sgi-bg);
+  color: var(--sgi-text);
+  font-family: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sgi-num,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.sgi-btn-press {
+  transition:
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.sgi-btn-press:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sgi-crimson);
+  outline-offset: 1px;
+}
+
+@keyframes sgi-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
   }
 }
 
-/* Custom compact scrollbar */
+.sgi-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--sgi-inset);
+}
+
+.sgi-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.08),
+    transparent
+  );
+  animation: sgi-shimmer 1.4s ease-in-out infinite;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(147, 155, 173, 0.28) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 120, 140, 0.35);
+  background: rgba(147, 155, 173, 0.28);
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 120, 140, 0.55);
+  background: rgba(147, 155, 173, 0.45);
 }

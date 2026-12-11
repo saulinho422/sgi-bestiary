@@ -12,7 +12,7 @@ import {
   getProficiencyBonusFromLevel,
 } from "@/domain/rules/dnd5eRules";
 import type { AbilityKey, CreatureSize, Dnd5eRuleset, SheetCategory } from "@/domain/types/rpgSystem";
-import { CollapsibleSection } from "../common/UiPrimitives";
+import { CollapsibleSection, CommaListInput } from "../common/UiPrimitives";
 import { ImagePickerField } from "../common/ImagePickerField";
 
 type FeatureBucketKey =
@@ -123,11 +123,24 @@ export function SheetEditorForm({
     if (!draft.name.trim()) return;
     setSaving(true);
     try {
+      const cleanedDraft: CreatureSheet = { ...draft, name: draft.name.trim() };
+      for (const meta of BUCKET_META) {
+        cleanedDraft[meta.key] = cleanedDraft[meta.key].map((feat) =>
+          feat.damage
+            ? {
+                ...feat,
+                damage: feat.damage
+                  .map((d) => ({
+                    formula: d.formula.trim(),
+                    type: d.type.trim() || "cortante",
+                  }))
+                  .filter((d) => d.formula.length > 0),
+              }
+            : feat,
+        );
+      }
       await onSave(
-        {
-          ...draft,
-          name: draft.name.trim(),
-        },
+        cleanedDraft,
         hasActiveInstances ? syncMode : "future-only",
       );
     } finally {
@@ -140,12 +153,12 @@ export function SheetEditorForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-3 text-xs">
       {/* Barra de ação superior fixa */}
-      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-stone-300 bg-white/95 px-3 py-2 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)]/95 px-3 py-2 backdrop-blur">
         <div>
-          <div className="text-sm font-bold">
+          <div className="text-sm font-bold text-[var(--sgi-text)]">
             {draft.name || "Nova Ficha"}
           </div>
-          <div className="text-[11px] text-stone-500 dark:text-slate-400">
+          <div className="sgi-num text-[11px] text-[var(--sgi-muted)]">
             Editando modelo da biblioteca (ID: {draft.id.slice(0, 14)}...)
           </div>
         </div>
@@ -163,7 +176,7 @@ export function SheetEditorForm({
                 )
               }
               aria-label="Propagação para instâncias em cena"
-              className="rounded border border-amber-500/50 bg-amber-50 px-2 py-1 text-[11px] dark:bg-slate-800"
+              className="rounded-md border border-[var(--sgi-amber)]/50 bg-[var(--sgi-inset)] px-2 py-1 text-[11px] text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
             >
               <option value="existing-preserve-damage">
                 Atualizar tokens da cena (preservar dano)
@@ -177,14 +190,14 @@ export function SheetEditorForm({
           <button
             type="button"
             onClick={onCancel}
-            className="inline-flex items-center gap-1 rounded-md border border-stone-300 px-2.5 py-1 font-medium hover:bg-stone-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2.5 py-1 font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
           >
             <X className="h-3.5 w-3.5" /> Cancelar
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-1 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="sgi-btn-press inline-flex items-center gap-1 rounded-md bg-[var(--sgi-emerald)] px-3 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? "Salvando..." : "Salvar Ficha"}
@@ -300,22 +313,15 @@ export function SheetEditorForm({
           </div>
 
           <div>
-            <label className="mb-0.5 block font-medium">
+            <label className="mb-0.5 block font-medium text-[var(--sgi-text)]">
               Tags (separadas por vírgula)
             </label>
-            <input
-              type="text"
-              value={draft.tags.join(", ")}
-              onChange={(e) =>
-                patch(
-                  "tags",
-                  e.target.value
-                    .split(",")
-                    .map((t) => t.trim())
-                    .filter(Boolean),
-                )
-              }
-              className="w-full rounded border border-stone-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+            <CommaListInput
+              ariaLabel="Tags (separadas por vírgula)"
+              value={draft.tags}
+              onChange={(next) => patch("tags", next)}
+              placeholder="floresta, morto-vivo, chefe..."
+              className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2 py-1 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
             />
           </div>
 
@@ -423,19 +429,59 @@ export function SheetEditorForm({
             <label className="mb-0.5 block font-medium">
               {draft.kind === "character" ? "Nível" : "ND"}
             </label>
-            <input
-              type="text"
-              value={draft.challengeRating}
-              onChange={(e) => {
-                const cr = e.target.value;
-                patch("challengeRating", cr);
-                if (cr in CR_XP_TABLE) {
-                  patch("experiencePoints", CR_XP_TABLE[cr]);
-                  patch("proficiencyBonus", getProficiencyBonusFromCr(cr));
-                }
-              }}
-              className="w-full rounded border border-stone-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
-            />
+            {draft.kind === "character" ? (
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={draft.characterDetails?.level ?? 1}
+                onChange={(e) => {
+                  const lvl = Math.min(
+                    20,
+                    Math.max(1, Number(e.target.value) || 1),
+                  );
+                  const existingDetails = draft.characterDetails ?? {
+                    species: "Humano",
+                    classes: [
+                      {
+                        id: crypto.randomUUID(),
+                        name: "Guerreiro",
+                        level: lvl,
+                        hitDie: "d10",
+                      },
+                    ],
+                    level: lvl,
+                    background: "",
+                    inspiration: false,
+                    experiencePoints: draft.experiencePoints,
+                    proficiencies: { armor: [], weapons: [], tools: [] },
+                    inventory: [],
+                    currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
+                    deathSaves: { successes: 0, failures: 0 },
+                  };
+                  patch("characterDetails", {
+                    ...existingDetails,
+                    level: lvl,
+                  });
+                  patch("proficiencyBonus", getProficiencyBonusFromLevel(lvl));
+                }}
+                className="sgi-num w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2 py-1 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+              />
+            ) : (
+              <input
+                type="text"
+                value={draft.challengeRating}
+                onChange={(e) => {
+                  const cr = e.target.value;
+                  patch("challengeRating", cr);
+                  if (cr in CR_XP_TABLE) {
+                    patch("experiencePoints", CR_XP_TABLE[cr]);
+                    patch("proficiencyBonus", getProficiencyBonusFromCr(cr));
+                  }
+                }}
+                className="sgi-num w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2 py-1 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+              />
+            )}
           </div>
           <div>
             <label className="mb-0.5 block font-medium">XP</label>
@@ -612,22 +658,14 @@ export function SheetEditorForm({
             ] as const
           ).map(([field, label]) => (
             <div key={field}>
-              <label className="mb-0.5 block text-[11px] font-medium">
+              <label className="mb-0.5 block text-[11px] font-medium text-[var(--sgi-text)]">
                 {label}
               </label>
-              <input
-                type="text"
-                value={draft[field].join(", ")}
-                onChange={(e) =>
-                  patch(
-                    field,
-                    e.target.value
-                      .split(",")
-                      .map((x) => x.trim())
-                      .filter(Boolean),
-                  )
-                }
-                className="w-full rounded border border-stone-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-900"
+              <CommaListInput
+                ariaLabel={label}
+                value={draft[field]}
+                onChange={(next) => patch(field, next)}
+                className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2 py-1 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
               />
             </div>
           ))}
@@ -647,8 +685,8 @@ export function SheetEditorForm({
               onClick={() => setActiveBucket(b.key)}
               className={
                 activeBucket === b.key
-                  ? "rounded bg-red-800 px-2 py-1 text-[11px] font-semibold text-white"
-                  : "rounded bg-stone-200 px-2 py-1 text-[11px] font-medium text-stone-700 hover:bg-stone-300 dark:bg-slate-800 dark:text-slate-300"
+                  ? "sgi-btn-press rounded-md bg-[var(--sgi-crimson)] px-2 py-1 text-[11px] font-semibold text-white"
+                  : "sgi-btn-press rounded-md border border-[var(--sgi-border)] bg-[var(--sgi-inset)] px-2 py-1 text-[11px] font-medium text-[var(--sgi-muted)] hover:text-[var(--sgi-text)]"
               }
             >
               {b.label} ({draft[b.key].length})
@@ -657,133 +695,265 @@ export function SheetEditorForm({
         </div>
 
         <div className="space-y-2">
-          {currentFeatures.map((feat, idx) => (
-            <div
-              key={feat.id}
-              className="space-y-2 rounded-lg border border-stone-300 bg-stone-50/70 p-2 dark:border-slate-700 dark:bg-slate-900/70"
-            >
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={feat.name}
-                  placeholder="Nome da habilidade ou ataque"
+          {currentFeatures.map((feat, idx) => {
+            const damageRows =
+              feat.damage && feat.damage.length > 0
+                ? feat.damage
+                : [{ formula: "", type: "" }];
+            return (
+              <div
+                key={feat.id}
+                className="space-y-2 rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-inset)] p-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={feat.name}
+                    placeholder="Nome da habilidade ou ataque"
+                    onChange={(e) =>
+                      updateFeature(activeBucket, idx, (p) => ({
+                        ...p,
+                        name: e.target.value,
+                      }))
+                    }
+                    className="flex-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2 py-1 font-semibold text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeFeature(activeBucket, idx)}
+                    title="Remover"
+                    className="sgi-btn-press rounded p-1 text-[var(--sgi-crimson-ink)] hover:bg-[var(--sgi-crimson)]/12"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
+                  <div>
+                    <label className="block text-[10px] text-[var(--sgi-muted)]">
+                      Bônus Ataque
+                    </label>
+                    <input
+                      type="number"
+                      value={feat.attackBonus ?? ""}
+                      placeholder="+4"
+                      onChange={(e) =>
+                        updateFeature(activeBucket, idx, (p) => ({
+                          ...p,
+                          attackBonus:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      className="sgi-num w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[var(--sgi-muted)]">
+                      Alcance (m)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      value={feat.reach ?? ""}
+                      placeholder="1.5"
+                      onChange={(e) =>
+                        updateFeature(activeBucket, idx, (p) => ({
+                          ...p,
+                          reach:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      className="sgi-num w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[var(--sgi-muted)]">
+                      CD
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={feat.saveDc ?? ""}
+                      placeholder="13"
+                      onChange={(e) =>
+                        updateFeature(activeBucket, idx, (p) => ({
+                          ...p,
+                          saveDc:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      className="sgi-num w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[var(--sgi-muted)]">
+                      Atributo CD
+                    </label>
+                    <select
+                      value={feat.saveAbility ?? ""}
+                      onChange={(e) =>
+                        updateFeature(activeBucket, idx, (p) => ({
+                          ...p,
+                          saveAbility:
+                            e.target.value === ""
+                              ? null
+                              : (e.target.value as AbilityKey),
+                        }))
+                      }
+                      className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                    >
+                      <option value="">—</option>
+                      {ABILITY_KEYS.map((ab) => (
+                        <option key={ab} value={ab}>
+                          {ABILITY_LABELS_PT[ab].short}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-[var(--sgi-muted)]">
+                      Usos Máximos
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={feat.maxUses ?? ""}
+                      placeholder="Ilimitado"
+                      onChange={(e) =>
+                        updateFeature(activeBucket, idx, (p) => ({
+                          ...p,
+                          maxUses:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      className="sgi-num w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[10px] text-[var(--sgi-muted)]">
+                      Frequência / Recarga
+                    </label>
+                    <input
+                      type="text"
+                      value={feat.usageFrequency ?? ""}
+                      placeholder="Recarga 5-6, 1/Descanso Curto..."
+                      onChange={(e) =>
+                        updateFeature(activeBucket, idx, (p) => ({
+                          ...p,
+                          usageFrequency: e.target.value,
+                        }))
+                      }
+                      className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[10px] text-[var(--sgi-muted)]">
+                        Fórmulas de Dano
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateFeature(activeBucket, idx, (p) => ({
+                            ...p,
+                            damage: [
+                              ...(p.damage && p.damage.length > 0
+                                ? p.damage
+                                : [{ formula: "", type: "" }]),
+                              { formula: "1d6", type: "fogo" },
+                            ],
+                          }))
+                        }
+                        className="text-[10px] font-semibold text-[var(--sgi-crimson-ink)] hover:underline"
+                      >
+                        + Dano
+                      </button>
+                    </div>
+                    {damageRows.map((dmgRow, dIdx) => (
+                      <div key={dIdx} className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={dmgRow.formula}
+                          placeholder="1d8+2"
+                          aria-label={`Fórmula de dano ${dIdx + 1}`}
+                          onChange={(e) => {
+                            const nextFormula = e.target.value;
+                            updateFeature(activeBucket, idx, (p) => {
+                              const current =
+                                p.damage && p.damage.length > 0
+                                  ? [...p.damage]
+                                  : [{ formula: "", type: "" }];
+                              current[dIdx] = {
+                                formula: nextFormula,
+                                type: current[dIdx]?.type || "cortante",
+                              };
+                              return { ...p, damage: current };
+                            });
+                          }}
+                          className="sgi-num w-1/2 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={dmgRow.type}
+                          placeholder="cortante"
+                          aria-label={`Tipo de dano ${dIdx + 1}`}
+                          onChange={(e) => {
+                            const nextType = e.target.value;
+                            updateFeature(activeBucket, idx, (p) => {
+                              const current =
+                                p.damage && p.damage.length > 0
+                                  ? [...p.damage]
+                                  : [{ formula: "", type: "" }];
+                              current[dIdx] = {
+                                formula: current[dIdx]?.formula ?? "",
+                                type: nextType,
+                              };
+                              return { ...p, damage: current };
+                            });
+                          }}
+                          className="w-1/2 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+                        />
+                        {damageRows.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateFeature(activeBucket, idx, (p) => ({
+                                ...p,
+                                damage: (p.damage ?? []).filter(
+                                  (_, i) => i !== dIdx,
+                                ),
+                              }))
+                            }
+                            title="Remover linha de dano"
+                            className="rounded p-0.5 text-[var(--sgi-muted)] hover:text-[var(--sgi-crimson-ink)]"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={feat.description}
+                  placeholder="Descrição da habilidade, alcance, efeitos..."
                   onChange={(e) =>
                     updateFeature(activeBucket, idx, (p) => ({
                       ...p,
-                      name: e.target.value,
+                      description: e.target.value,
                     }))
                   }
-                  className="flex-1 rounded border border-stone-300 bg-white px-2 py-1 font-semibold dark:border-slate-700 dark:bg-slate-950"
+                  className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2 py-1 text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
                 />
-                <button
-                  type="button"
-                  onClick={() => removeFeature(activeBucket, idx)}
-                  title="Remover"
-                  className="rounded p-1 text-red-600 hover:bg-red-500/10"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
               </div>
-
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-                <div>
-                  <label className="block text-[10px] text-stone-500">
-                    Bônus Ataque
-                  </label>
-                  <input
-                    type="number"
-                    value={feat.attackBonus ?? ""}
-                    placeholder="+4"
-                    onChange={(e) =>
-                      updateFeature(activeBucket, idx, (p) => ({
-                        ...p,
-                        attackBonus:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      }))
-                    }
-                    className="w-full rounded border border-stone-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-stone-500">
-                    Dano (ex: 1d8+2)
-                  </label>
-                  <input
-                    type="text"
-                    value={feat.damage?.[0]?.formula ?? ""}
-                    placeholder="1d8+2"
-                    onChange={(e) => {
-                      const formula = e.target.value.trim();
-                      updateFeature(activeBucket, idx, (p) => ({
-                        ...p,
-                        damage: formula
-                          ? [
-                              {
-                                formula,
-                                type: p.damage?.[0]?.type || "cortante",
-                              },
-                            ]
-                          : [],
-                      }));
-                    }}
-                    className="w-full rounded border border-stone-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-stone-500">
-                    Tipo de Dano
-                  </label>
-                  <input
-                    type="text"
-                    value={feat.damage?.[0]?.type ?? ""}
-                    placeholder="cortante"
-                    onChange={(e) => {
-                      const dmgType = e.target.value;
-                      updateFeature(activeBucket, idx, (p) => ({
-                        ...p,
-                        damage: p.damage?.[0]?.formula
-                          ? [{ formula: p.damage[0].formula, type: dmgType }]
-                          : p.damage,
-                      }));
-                    }}
-                    className="w-full rounded border border-stone-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-stone-500">
-                    Usos Máximos
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={feat.maxUses ?? ""}
-                    placeholder="Ilimitado"
-                    onChange={(e) =>
-                      updateFeature(activeBucket, idx, (p) => ({
-                        ...p,
-                        maxUses:
-                          e.target.value === "" ? null : Number(e.target.value),
-                      }))
-                    }
-                    className="w-full rounded border border-stone-300 bg-white px-1.5 py-0.5 dark:border-slate-700 dark:bg-slate-950"
-                  />
-                </div>
-              </div>
-
-              <textarea
-                rows={2}
-                value={feat.description}
-                placeholder="Descrição da habilidade, alcance, efeitos..."
-                onChange={(e) =>
-                  updateFeature(activeBucket, idx, (p) => ({
-                    ...p,
-                    description: e.target.value,
-                  }))
-                }
-                className="w-full rounded border border-stone-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-950"
-              />
-            </div>
-          ))}
+            );
+          })}
 
           <button
             type="button"

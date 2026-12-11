@@ -16,6 +16,8 @@
     "lint": "tsc -b"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/outfit": "^5.3.1",
     "@owlbear-rodeo/sdk": "^3.1.0",
     "dexie": "^4.0.11",
     "lucide-react": "^1.0.0",

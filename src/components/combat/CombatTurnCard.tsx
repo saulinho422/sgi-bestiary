@@ -138,6 +138,10 @@ export function CombatTurnCard({
         ? "Ferido"
         : "Normal";
 
+  const hpPct = Math.round(
+    (instance.currentHp / Math.max(1, instance.maxHp)) * 100,
+  );
+
   const rollExpr = async (label: string, expression: string) => {
     try {
       await performRoll({
@@ -243,7 +247,7 @@ export function CombatTurnCard({
           </Badge>
         )}
         {maxUses !== null && maxUses > 0 && (
-          <div className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white/80 px-1.5 py-0.5 text-[10px] dark:border-slate-700 dark:bg-slate-900">
+          <div className="sgi-num inline-flex items-center gap-1 rounded border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-1.5 py-0.5 text-[10px]">
             <span>
               Usos: {remaining}/{maxUses}
             </span>
@@ -251,7 +255,7 @@ export function CombatTurnCard({
               type="button"
               onClick={() => onConsumeResource(feat.id, 1)}
               disabled={remaining === 0}
-              className="rounded bg-stone-200 px-1 font-bold hover:bg-stone-300 disabled:opacity-40 dark:bg-slate-700"
+              className="sgi-btn-press rounded bg-[var(--sgi-surface-elevated)] px-1 font-bold hover:bg-[var(--sgi-border)] disabled:opacity-40"
               title="Gastar 1 uso"
             >
               -
@@ -260,7 +264,7 @@ export function CombatTurnCard({
               type="button"
               onClick={() => onConsumeResource(feat.id, -1)}
               disabled={used === 0}
-              className="rounded bg-stone-200 px-1 font-bold hover:bg-stone-300 disabled:opacity-40 dark:bg-slate-700"
+              className="sgi-btn-press rounded bg-[var(--sgi-surface-elevated)] px-1 font-bold hover:bg-[var(--sgi-border)] disabled:opacity-40"
               title="Recuperar 1 uso"
             >
               +
@@ -278,10 +282,10 @@ export function CombatTurnCard({
       data-active-turn={isActiveTurn ? "true" : "false"}
       data-expanded={isExpanded ? "true" : "false"}
       className={cn(
-        "rounded-lg border p-2 transition",
+        "rounded-lg border p-2.5 transition-colors",
         isActiveTurn
-          ? "border-amber-500 bg-amber-50/75 shadow-sm ring-1 ring-amber-500/40 dark:bg-amber-950/25"
-          : "border-stone-300/80 bg-white/90 dark:border-slate-800 dark:bg-slate-900/80",
+          ? "border-[var(--sgi-amber)]/65 border-l-2 border-l-[var(--sgi-amber)] bg-[var(--sgi-surface-elevated)]"
+          : "border-[var(--sgi-border)] bg-[var(--sgi-surface)]",
       )}
     >
       {/* Cabeçalho compacto */}
@@ -292,6 +296,7 @@ export function CombatTurnCard({
             checked={isSelected}
             onChange={onToggleSelect}
             aria-label={`Selecionar ${name}`}
+            className="accent-[var(--sgi-crimson)]"
           />
 
           {/* Controle de Iniciativa (PJ manual / Monstro & NPC automático ou manual) */}
@@ -313,10 +318,10 @@ export function CombatTurnCard({
                 }
               }}
               className={cn(
-                "w-12 rounded border px-1 py-0.5 text-center text-[11px] font-semibold",
+                "sgi-num w-11 rounded-md border px-1 py-0.5 text-center text-[11px] font-semibold focus:border-[var(--sgi-crimson)] focus:outline-none",
                 participant.initiative === null
-                  ? "border-dashed border-amber-500/60 bg-amber-500/5 text-amber-700 dark:text-amber-300"
-                  : "border-stone-300 bg-white dark:border-slate-700 dark:bg-slate-950",
+                  ? "border-dashed border-[var(--sgi-amber)]/70 bg-[var(--sgi-amber)]/10 text-[var(--sgi-amber)]"
+                  : "border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] text-[var(--sgi-text)]",
               )}
             />
             {!isCharacter && (
@@ -324,7 +329,7 @@ export function CombatTurnCard({
                 type="button"
                 onClick={onRollIndividualInitiative}
                 title={`Rolar iniciativa individual de ${name}`}
-                className="rounded p-0.5 text-stone-500 hover:bg-stone-200 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="sgi-btn-press rounded p-0.5 text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
               >
                 <Dices className="h-3 w-3" />
               </button>
@@ -336,7 +341,7 @@ export function CombatTurnCard({
                     type="button"
                     onClick={() => onAdjustTieOrder("up")}
                     title="Subir no empate"
-                    className="px-0.5 text-[9px] text-amber-600 hover:text-amber-400"
+                    className="px-0.5 text-[9px] text-[var(--sgi-amber)] hover:opacity-80"
                   >
                     ▲
                   </button>
@@ -346,7 +351,7 @@ export function CombatTurnCard({
                     type="button"
                     onClick={() => onAdjustTieOrder("down")}
                     title="Descer no empate"
-                    className="px-0.5 text-[9px] text-amber-600 hover:text-amber-400"
+                    className="px-0.5 text-[9px] text-[var(--sgi-amber)] hover:opacity-80"
                   >
                     ▼
                   </button>
@@ -362,11 +367,13 @@ export function CombatTurnCard({
             title={isExpanded ? "Recolher painel tático" : "Expandir painel tático"}
           >
             {isExpanded ? (
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--sgi-amber)]" />
             ) : (
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-stone-400" />
+              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--sgi-muted)]" />
             )}
-            <span className="truncate font-semibold">{name}</span>
+            <span className="truncate font-semibold text-[var(--sgi-text)]">
+              {name}
+            </span>
           </button>
 
           <Badge variant={realCategory}>
@@ -380,7 +387,7 @@ export function CombatTurnCard({
           {isActiveTurn && <Badge variant="warning">Turno Ativo</Badge>}
 
           {participant.initiative === null && (
-            <span className="hidden text-[10px] italic text-amber-600 dark:text-amber-400 sm:inline">
+            <span className="hidden text-[10px] italic text-[var(--sgi-amber)] sm:inline">
               Iniciativa pendente
             </span>
           )}
@@ -399,13 +406,13 @@ export function CombatTurnCard({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-blue-600 dark:text-blue-300">
+          <span className="sgi-num inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--sgi-cobalt)]">
             <Shield className="h-3 w-3" /> {instance.armorClass}
           </span>
-          <span className="font-mono text-[11px] font-bold">
+          <span className="sgi-num text-[11px] font-bold text-[var(--sgi-text)]">
             {instance.currentHp}/{instance.maxHp}
             {instance.tempHp > 0 && (
-              <span className="ml-1 text-sky-500">+{instance.tempHp}</span>
+              <span className="ml-1 text-[var(--sgi-cobalt)]">+{instance.tempHp}</span>
             )}
           </span>
           <button
@@ -413,11 +420,28 @@ export function CombatTurnCard({
             onClick={onRemoveFromCombat}
             title="Remover do combate (mantém token na cena)"
             aria-label={`Remover ${name} do combate`}
-            className="rounded p-1 text-stone-500 hover:bg-red-500/10 hover:text-red-600 dark:text-slate-400"
+            className="sgi-btn-press rounded p-1 text-[var(--sgi-muted)] hover:bg-[var(--sgi-crimson)]/15 hover:text-[var(--sgi-crimson-ink)]"
           >
             <UserMinus className="h-3.5 w-3.5" />
           </button>
         </div>
+      </div>
+
+      {/* Micro barra de vida */}
+      <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--sgi-inset)]">
+        <div
+          className={cn(
+            "h-full transition-all",
+            hpPct <= 0
+              ? "bg-[#6B7280]"
+              : hpPct >= 55
+                ? "bg-[var(--sgi-emerald)]"
+                : hpPct >= 25
+                  ? "bg-[var(--sgi-amber)]"
+                  : "bg-[var(--sgi-crimson)]",
+          )}
+          style={{ width: `${Math.max(0, Math.min(100, hpPct))}%` }}
+        />
       </div>
 
       {/* Linha compacta de condições e ajuste rápido de PV */}
@@ -432,10 +456,10 @@ export function CombatTurnCard({
                 : "Marcar Concentração"
             }
             className={cn(
-              "inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold",
+              "sgi-btn-press inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold",
               instance.concentratingOn
-                ? "bg-amber-600 text-white"
-                : "border border-stone-300 text-stone-500 dark:border-slate-700",
+                ? "bg-[var(--sgi-amber)] text-white"
+                : "border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] text-[var(--sgi-muted)] hover:text-[var(--sgi-text)]",
             )}
           >
             <Sparkles className="h-2.5 w-2.5" />
@@ -449,7 +473,7 @@ export function CombatTurnCard({
               onClick={() => onRemoveCondition(c.id)}
               title={`${c.name}${c.remainingRounds ? ` (${c.remainingRounds} rod.)` : ""} — clique para remover`}
               style={{ backgroundColor: c.color }}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
             >
               <span>
                 {c.name}
@@ -462,7 +486,7 @@ export function CombatTurnCard({
           <button
             type="button"
             onClick={onOpenConditionModal}
-            className="inline-flex items-center gap-0.5 rounded border border-dashed border-stone-400 px-1.5 py-0.5 text-[10px] hover:bg-stone-100 dark:border-slate-600 dark:hover:bg-slate-800"
+            className="sgi-btn-press inline-flex items-center gap-0.5 rounded border border-dashed border-[var(--sgi-border-strong)] px-1.5 py-0.5 text-[10px] text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
           >
             <Plus className="h-2.5 w-2.5" /> Condição
           </button>
@@ -472,21 +496,21 @@ export function CombatTurnCard({
           <button
             type="button"
             onClick={() => onHpMutation({ type: "damage", amount: 1 })}
-            className="rounded bg-red-600/80 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
+            className="sgi-btn-press sgi-num rounded bg-[var(--sgi-crimson)]/85 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[var(--sgi-crimson)]"
           >
             -1
           </button>
           <button
             type="button"
             onClick={() => onHpMutation({ type: "damage", amount: 5 })}
-            className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-red-700"
+            className="sgi-btn-press sgi-num rounded bg-[var(--sgi-crimson)] px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-[var(--sgi-crimson-hover)]"
           >
             -5
           </button>
           <button
             type="button"
             onClick={() => onHpMutation({ type: "heal", amount: 5 })}
-            className="rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700"
+            className="sgi-btn-press sgi-num rounded bg-[var(--sgi-emerald)] px-1.5 py-0.5 text-[10px] font-bold text-white hover:opacity-90"
           >
             +5
           </button>
@@ -495,9 +519,9 @@ export function CombatTurnCard({
 
       {/* Painel Tático Expandido (Turno Atual ou Inspeção Manual) */}
       {isExpanded && (
-        <div className="mt-2.5 space-y-2 border-t border-stone-300/80 pt-2 dark:border-slate-700/80">
+        <div className="mt-2.5 space-y-2 border-t border-[var(--sgi-border)] pt-2">
           {/* Ajuste numérico rápido de PV / PV Temp */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-stone-100/80 p-1.5 dark:bg-slate-950/60">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-[var(--sgi-border)] bg-[var(--sgi-inset)] p-1.5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -508,7 +532,7 @@ export function CombatTurnCard({
               }}
               className="flex flex-wrap items-center gap-1"
             >
-              <span className="text-[10px] font-semibold text-stone-600 dark:text-slate-400">
+              <span className="text-[10px] font-semibold text-[var(--sgi-muted)]">
                 PV:
               </span>
               <input
@@ -517,11 +541,11 @@ export function CombatTurnCard({
                 onChange={(e) => setHpCmd(e.target.value)}
                 placeholder="-8 / +5 / 15"
                 aria-label={`Ajuste rápido de PV para ${name}`}
-                className="w-24 rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                className="sgi-num w-24 rounded border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-1.5 py-0.5 text-[11px] text-[var(--sgi-text)] placeholder:text-[var(--sgi-muted)] focus:border-[var(--sgi-crimson)] focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded bg-stone-800 px-2 py-0.5 text-[10px] font-semibold text-white hover:bg-stone-900 dark:bg-slate-700"
+                className="sgi-btn-press rounded border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[var(--sgi-text)] hover:bg-[var(--sgi-border)]"
               >
                 Aplicar
               </button>
@@ -536,7 +560,7 @@ export function CombatTurnCard({
                   mode: tempHpRule,
                 })
               }
-              className="rounded bg-sky-600/90 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-sky-700"
+              className="sgi-btn-press sgi-num rounded bg-[var(--sgi-cobalt)] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:opacity-90"
               title="Conceder +5 PV Temporários"
             >
               +5 Temp
@@ -546,7 +570,7 @@ export function CombatTurnCard({
           {/* Ataques */}
           {attackEntries.length > 0 && (
             <div className="space-y-1">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-800 dark:text-red-300">
+              <div className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--sgi-crimson-ink)]">
                 <Swords className="h-3 w-3" />
                 <span>Ataques ({attackEntries.length})</span>
               </div>
@@ -556,7 +580,7 @@ export function CombatTurnCard({
                   return (
                     <div
                       key={feature.id}
-                      className="rounded border border-stone-200 bg-white/80 p-1.5 dark:border-slate-800 dark:bg-slate-900/70"
+                      className="rounded-md border border-[var(--sgi-border)] bg-[var(--sgi-inset)] p-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
                         <button
@@ -564,15 +588,14 @@ export function CombatTurnCard({
                           onClick={() => toggleFeatureDetail(feature.id)}
                           className="flex min-w-0 flex-1 items-center gap-1 text-left"
                         >
-                          <span className="truncate font-semibold text-stone-900 dark:text-slate-100">
+                          <span className="truncate font-semibold text-[var(--sgi-text)]">
                             {feature.name}
                           </span>
                           {tag && <Badge variant="default">{tag}</Badge>}
                           {(feature.range || feature.reach) && (
-                            <span className="text-[10px] text-stone-500 dark:text-slate-400">
+                            <span className="sgi-num text-[10px] text-[var(--sgi-muted)]">
                               •{" "}
-                              {feature.range ??
-                                `${feature.reach} m`}
+                              {feature.range ?? `${feature.reach} m`}
                             </span>
                           )}
                         </button>
@@ -587,7 +610,7 @@ export function CombatTurnCard({
                                   `1d20${formatSigned(feature.attackBonus!)}`,
                                 )
                               }
-                              className="inline-flex items-center gap-1 rounded bg-red-700 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-red-800"
+                              className="sgi-btn-press sgi-num inline-flex items-center gap-1 rounded bg-[var(--sgi-crimson)] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
                               title={`Rolar ataque ${formatSigned(feature.attackBonus)}`}
                             >
                               <Swords className="h-2.5 w-2.5" />
@@ -605,7 +628,7 @@ export function CombatTurnCard({
                                   dmg.formula,
                                 )
                               }
-                              className="inline-flex items-center gap-1 rounded bg-amber-700 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-amber-800"
+                              className="sgi-btn-press sgi-num inline-flex items-center gap-1 rounded bg-[#B87C22] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[#9F6A1A]"
                               title={`Rolar dano ${dmg.type}`}
                             >
                               <Flame className="h-2.5 w-2.5" />
@@ -619,7 +642,7 @@ export function CombatTurnCard({
                       {renderFeatureResourceBadge(feature)}
 
                       {detailOpen && feature.description && (
-                        <p className="mt-1 whitespace-pre-line text-[11px] leading-snug text-stone-600 dark:text-slate-300">
+                        <p className="mt-1 whitespace-pre-line text-[11px] leading-snug text-[var(--sgi-muted)]">
                           {feature.description}
                         </p>
                       )}
@@ -632,34 +655,34 @@ export function CombatTurnCard({
 
           {/* Habilidades & Recursos (Colapsável) */}
           {abilityEntries.length > 0 && (
-            <div className="rounded border border-stone-200/80 bg-white/60 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="rounded-md border border-[var(--sgi-border)] bg-[var(--sgi-inset)]">
               <button
                 type="button"
                 onClick={() => setShowAbilities((v) => !v)}
-                className="flex w-full items-center justify-between px-2 py-1 text-left text-[11px] font-bold text-stone-800 dark:text-slate-200"
+                className="flex w-full items-center justify-between px-2 py-1 text-left text-[11px] font-bold text-[var(--sgi-text)]"
               >
                 <span>Habilidades & Recursos ({abilityEntries.length})</span>
                 <ChevronDown
                   className={cn(
-                    "h-3.5 w-3.5 transition-transform",
+                    "h-3.5 w-3.5 text-[var(--sgi-muted)] transition-transform",
                     showAbilities && "rotate-180",
                   )}
                 />
               </button>
               {showAbilities && (
-                <div className="space-y-1 border-t border-stone-200/70 p-1.5 dark:border-slate-800">
+                <div className="space-y-1 border-t border-[var(--sgi-border)] p-1.5">
                   {abilityEntries.map(({ feature, tag }) => {
                     const detailOpen = expandedFeatureIds.has(feature.id);
                     return (
                       <div
                         key={feature.id}
-                        className="rounded border border-stone-200/70 bg-white/80 p-1.5 dark:border-slate-800 dark:bg-slate-950/50"
+                        className="rounded border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
                           <button
                             type="button"
                             onClick={() => toggleFeatureDetail(feature.id)}
-                            className="flex items-center gap-1 text-left font-semibold text-stone-900 dark:text-slate-100"
+                            className="flex items-center gap-1 text-left font-semibold text-[var(--sgi-text)]"
                           >
                             <ChevronRight
                               className={cn(
@@ -673,7 +696,7 @@ export function CombatTurnCard({
                           {renderFeatureResourceBadge(feature)}
                         </div>
                         {detailOpen && feature.description && (
-                          <p className="mt-1 whitespace-pre-line text-[11px] leading-snug text-stone-600 dark:text-slate-300">
+                          <p className="mt-1 whitespace-pre-line text-[11px] leading-snug text-[var(--sgi-muted)]">
                             {feature.description}
                           </p>
                         )}
@@ -687,36 +710,36 @@ export function CombatTurnCard({
 
           {/* Magias (Colapsável) */}
           {spellEntries.length > 0 && (
-            <div className="rounded border border-stone-200/80 bg-white/60 dark:border-slate-800 dark:bg-slate-900/50">
+            <div className="rounded-md border border-[var(--sgi-border)] bg-[var(--sgi-inset)]">
               <button
                 type="button"
                 onClick={() => setShowSpells((v) => !v)}
-                className="flex w-full items-center justify-between px-2 py-1 text-left text-[11px] font-bold text-stone-800 dark:text-slate-200"
+                className="flex w-full items-center justify-between px-2 py-1 text-left text-[11px] font-bold text-[var(--sgi-text)]"
               >
                 <span className="inline-flex items-center gap-1">
-                  <Sparkles className="h-3 w-3 text-purple-500" />
+                  <Sparkles className="h-3 w-3 text-[var(--sgi-cobalt)]" />
                   Magias ({spellEntries.length})
                   {sheet?.characterDetails?.spellcasting?.saveDc && (
-                    <span className="font-normal text-stone-500 dark:text-slate-400">
+                    <span className="sgi-num font-normal text-[var(--sgi-muted)]">
                       • CD {sheet.characterDetails.spellcasting.saveDc}
                     </span>
                   )}
                 </span>
                 <ChevronDown
                   className={cn(
-                    "h-3.5 w-3.5 transition-transform",
+                    "h-3.5 w-3.5 text-[var(--sgi-muted)] transition-transform",
                     showSpells && "rotate-180",
                   )}
                 />
               </button>
               {showSpells && (
-                <div className="space-y-1 border-t border-stone-200/70 p-1.5 dark:border-slate-800">
+                <div className="space-y-1 border-t border-[var(--sgi-border)] p-1.5">
                   {spellEntries.map((sp) => {
                     const detailOpen = expandedFeatureIds.has(sp.id);
                     return (
                       <div
                         key={sp.id}
-                        className="rounded border border-stone-200/70 bg-white/80 p-1.5 dark:border-slate-800 dark:bg-slate-950/50"
+                        className="rounded border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-1.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
                           <button
@@ -724,7 +747,9 @@ export function CombatTurnCard({
                             onClick={() => toggleFeatureDetail(sp.id)}
                             className="flex flex-wrap items-center gap-1 text-left"
                           >
-                            <span className="font-semibold">{sp.name}</span>
+                            <span className="font-semibold text-[var(--sgi-text)]">
+                              {sp.name}
+                            </span>
                             {typeof sp.spellLevel === "number" && (
                               <Badge variant="default">
                                 {sp.spellLevel === 0 ? "Truque" : `Nív ${sp.spellLevel}`}
@@ -734,7 +759,7 @@ export function CombatTurnCard({
                               <Badge variant="warning">Conc.</Badge>
                             )}
                             {sp.castingTime && (
-                              <span className="text-[10px] text-stone-500 dark:text-slate-400">
+                              <span className="text-[10px] text-[var(--sgi-muted)]">
                                 {sp.castingTime}
                               </span>
                             )}
@@ -749,7 +774,7 @@ export function CombatTurnCard({
                                     `1d20${formatSigned(sp.attackBonus!)}`,
                                   )
                                 }
-                                className="rounded bg-red-700 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-red-800"
+                                className="sgi-btn-press sgi-num rounded bg-[var(--sgi-crimson)] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
                               >
                                 Atacar {formatSigned(sp.attackBonus)}
                               </button>
@@ -764,7 +789,7 @@ export function CombatTurnCard({
                                     dmg.formula,
                                   )
                                 }
-                                className="rounded bg-amber-700 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-amber-800"
+                                className="sgi-btn-press sgi-num rounded bg-[#B87C22] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[#9F6A1A]"
                               >
                                 Dano {dmg.formula}
                               </button>
@@ -772,7 +797,7 @@ export function CombatTurnCard({
                           </div>
                         </div>
                         {detailOpen && sp.description && (
-                          <p className="mt-1 whitespace-pre-line text-[11px] leading-snug text-stone-600 dark:text-slate-300">
+                          <p className="mt-1 whitespace-pre-line text-[11px] leading-snug text-[var(--sgi-muted)]">
                             {sp.description}
                           </p>
                         )}
@@ -789,14 +814,14 @@ export function CombatTurnCard({
             <button
               type="button"
               onClick={onOpenSheet}
-              className="inline-flex items-center gap-1 rounded border border-stone-300 bg-white px-2 py-1 text-[11px] font-medium hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2 py-1 text-[11px] font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
             >
               <ExternalLink className="h-3 w-3" /> Abrir ficha completa
             </button>
             <button
               type="button"
               onClick={onRemoveFromCombat}
-              className="inline-flex items-center gap-1 rounded border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-500/20 dark:text-red-300"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-crimson)]/40 bg-[var(--sgi-crimson)]/12 px-2 py-1 text-[11px] font-medium text-[var(--sgi-crimson-ink)] hover:bg-[var(--sgi-crimson)]/20"
             >
               <UserMinus className="h-3 w-3" /> Remover do combate
             </button>

@@ -423,6 +423,51 @@ export function advanceEncounterTurn(
   };
 }
 
+/**
+ * Recua para o participante anterior na ordem de iniciativa sem zerar iniciativas
+ * e decrementa a rodada caso retorne do primeiro para o último participante após a rodada 1.
+ */
+export function previousTurnEncounter(
+  encounter: CombatEncounter,
+  instances: TokenInstance[],
+  sheetsById: Map<string, CreatureSheet>,
+): CombatEncounter {
+  const instancesByItemId = new Map(instances.map((i) => [i.boundItemId, i]));
+  const ordered = sortEncounterParticipants(
+    encounter.participants,
+    instancesByItemId,
+    sheetsById,
+  );
+  if (ordered.length === 0) {
+    return {
+      ...encounter,
+      active: false,
+      activeParticipantItemId: null,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  if (!encounter.active || !encounter.activeParticipantItemId) {
+    return startEncounterCombat(encounter, instancesByItemId, sheetsById);
+  }
+  const currentIdx = ordered.findIndex(
+    (p) => p.itemId === encounter.activeParticipantItemId,
+  );
+  const safeCurrentIdx = currentIdx >= 0 ? currentIdx : 0;
+  const wrappedBack = safeCurrentIdx === 0;
+  const prevIndex = (safeCurrentIdx - 1 + ordered.length) % ordered.length;
+  const prevEntry = ordered[prevIndex];
+  const prevRound =
+    wrappedBack && encounter.round > 1 ? encounter.round - 1 : encounter.round;
+
+  return {
+    ...encounter,
+    active: true,
+    round: prevRound,
+    activeParticipantItemId: prevEntry.itemId,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function resetEncounterInitiatives(
   encounter: CombatEncounter,
 ): CombatEncounter {

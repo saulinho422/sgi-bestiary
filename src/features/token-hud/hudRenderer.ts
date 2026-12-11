@@ -30,7 +30,7 @@ const DISABLE_BEHAVIORS: AttachmentBehavior[] = [
   "SCALE",
 ];
 
-const HUD_FONT = "Inter, Roboto, sans-serif";
+const HUD_FONT = "Outfit, Roboto, sans-serif";
 
 export interface HudRenderableView {
   item: Image;

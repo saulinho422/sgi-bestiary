@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Copy,
   Download,
@@ -68,6 +68,46 @@ export function LibraryPanel({
     label: string;
   } | null>(null);
 
+  // Prune deleted sheet IDs from multi-selection
+  useEffect(() => {
+    const validIds = new Set(sheets.map((s) => s.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (validIds.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [sheets]);
+
+  useEffect(() => {
+    if (!spawnTarget) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSpawnTarget(null);
+      }
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [spawnTarget]);
+
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    categoryFilter !== "all" ||
+    crFilter !== "all" ||
+    onlyFavorites;
+
+  const clearAllFilters = () => {
+    setSearch("");
+    setCategoryFilter("all");
+    setCrFilter("all");
+    setOnlyFavorites(false);
+  };
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = sheets.filter((s) => {
@@ -131,7 +171,10 @@ export function LibraryPanel({
     });
   };
 
-  const handleCreateNew = (kind: SheetCategory, ruleset: Dnd5eRuleset = "dnd5e-2014") => {
+  const handleCreateNew = (
+    kind: SheetCategory,
+    ruleset: Dnd5eRuleset = "dnd5e-2014",
+  ) => {
     setEditingSheet(createEmptySheet(kind, ruleset));
   };
 
@@ -158,7 +201,7 @@ export function LibraryPanel({
           <button
             type="button"
             onClick={() => setViewingSheetId(null)}
-            className="rounded border border-stone-300 px-2.5 py-1 text-xs font-medium hover:bg-stone-100 dark:border-slate-700 dark:hover:bg-slate-800"
+            className="sgi-btn-press rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2.5 py-1 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
           >
             ← Voltar à Biblioteca
           </button>
@@ -169,7 +212,7 @@ export function LibraryPanel({
                 onClick={() =>
                   void openSheetModal({ sheetId: viewingSheet.id, mode: "view" })
                 }
-                className="inline-flex items-center gap-1 rounded border border-stone-300 px-2 py-1 text-xs hover:bg-stone-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2 py-1 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
                 Janela Maior
@@ -181,7 +224,7 @@ export function LibraryPanel({
                 setSpawnTarget(viewingSheet);
                 setSpawnCount(1);
               }}
-              className="inline-flex items-center gap-1 rounded bg-red-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-800"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md bg-[var(--sgi-crimson)] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
             >
               <Users className="h-3.5 w-3.5" />
               Invocar
@@ -202,322 +245,333 @@ export function LibraryPanel({
   } else {
     content = (
       <div className="space-y-2.5 text-xs">
-      {/* Barra de criação & busca */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="relative flex-1 min-w-[170px]">
-          <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar nome, tipo, tag..."
-            className="w-full rounded-md border border-stone-300 bg-white py-1 pl-7 pr-2 text-xs dark:border-slate-700 dark:bg-slate-900"
-          />
-        </div>
+        {/* Barra de criação & busca */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="relative min-w-[170px] flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sgi-muted)]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar nome, tipo, tag..."
+              className="w-full rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] py-1 pl-7 pr-2 text-xs text-[var(--sgi-text)] placeholder:text-[var(--sgi-muted)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+            />
+          </div>
 
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => handleCreateNew("monster")}
-            className="inline-flex items-center gap-1 rounded-md bg-red-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-800"
-            title="Novo Monstro"
-          >
-            <Plus className="h-3 w-3" /> Monstro
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCreateNew("npc")}
-            className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-amber-700"
-            title="Novo NPC"
-          >
-            <Plus className="h-3 w-3" /> NPC
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCreateNew("character")}
-            className="inline-flex items-center gap-1 rounded-md bg-indigo-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
-            title="Novo Personagem"
-          >
-            <Plus className="h-3 w-3" /> PJ
-          </button>
-        </div>
-      </div>
-
-      {/* Filtros & Ordenação */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap items-center gap-1">
-          {(
-            [
-              ["all", "Todos"],
-              ["monster", "Monstros"],
-              ["npc", "NPCs"],
-              ["character", "PJs"],
-            ] as const
-          ).map(([cat, label]) => (
+          <div className="flex items-center gap-1">
             <button
-              key={cat}
               type="button"
-              onClick={() => setCategoryFilter(cat)}
+              onClick={() => handleCreateNew("monster")}
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md bg-[var(--sgi-crimson)] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
+              title="Novo Monstro"
+            >
+              <Plus className="h-3 w-3" /> Monstro
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCreateNew("npc")}
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-amber)]/50 bg-[var(--sgi-amber)]/14 px-2 py-1 text-[11px] font-semibold text-[var(--sgi-amber)] hover:bg-[var(--sgi-amber)]/22"
+              title="Novo NPC"
+            >
+              <Plus className="h-3 w-3" /> NPC
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCreateNew("character")}
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-cobalt)]/50 bg-[var(--sgi-cobalt)]/14 px-2 py-1 text-[11px] font-semibold text-[var(--sgi-cobalt)] hover:bg-[var(--sgi-cobalt)]/22"
+              title="Novo Personagem"
+            >
+              <Plus className="h-3 w-3" /> PJ
+            </button>
+          </div>
+        </div>
+
+        {/* Filtros & Ordenação */}
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-inset)] p-0.5">
+              {(
+                [
+                  ["all", "Todos"],
+                  ["monster", "Monstros"],
+                  ["npc", "NPCs"],
+                  ["character", "PJs"],
+                ] as const
+              ).map(([cat, label]) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={cn(
+                    "sgi-btn-press rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                    categoryFilter === cat
+                      ? "bg-[var(--sgi-surface-elevated)] text-[var(--sgi-text)]"
+                      : "text-[var(--sgi-muted)] hover:text-[var(--sgi-text)]",
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOnlyFavorites((f) => !f)}
+              title="Filtrar favoritos"
               className={cn(
-                "rounded px-2 py-0.5 text-[11px] font-medium",
-                categoryFilter === cat
-                  ? "bg-stone-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "bg-stone-200/80 text-stone-700 hover:bg-stone-300 dark:bg-slate-800 dark:text-slate-300",
+                "sgi-btn-press inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px]",
+                onlyFavorites
+                  ? "border-[var(--sgi-amber)]/50 bg-[var(--sgi-amber)]/15 text-[var(--sgi-amber)]"
+                  : "border-[var(--sgi-border)] bg-[var(--sgi-inset)] text-[var(--sgi-muted)] hover:text-[var(--sgi-text)]",
               )}
             >
-              {label}
-            </button>
-          ))}
-
-          <button
-            type="button"
-            onClick={() => setOnlyFavorites((f) => !f)}
-            title="Filtrar favoritos"
-            className={cn(
-              "inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px]",
-              onlyFavorites
-                ? "bg-amber-500/20 text-amber-600 dark:text-amber-300"
-                : "bg-stone-200/70 text-stone-600 dark:bg-slate-800 dark:text-slate-400",
-            )}
-          >
-            <Star className={cn("h-3 w-3", onlyFavorites && "fill-current")} />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <select
-            value={crFilter}
-            onChange={(e) => setCrFilter(e.target.value as typeof crFilter)}
-            aria-label="Filtrar por ND ou Nível"
-            className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
-          >
-            <option value="all">ND/Nível: Todos</option>
-            <option value="low">ND/Nível 0–1</option>
-            <option value="mid">ND/Nível 2–4</option>
-            <option value="high">ND/Nível 5–10</option>
-            <option value="epic">ND/Nível 11+</option>
-          </select>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            aria-label="Ordenar fichas"
-            className="rounded border border-stone-300 bg-white px-1.5 py-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-900"
-          >
-            <option value="name-asc">A → Z</option>
-            <option value="name-desc">Z → A</option>
-            <option value="cr-asc">Menor ND/Nível</option>
-            <option value="recent">Mais recentes</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Barra de seleção múltipla */}
-      {selectedIds.size > 0 && (
-        <div className="flex items-center justify-between rounded-md border border-amber-500/40 bg-amber-50 px-2.5 py-1.5 dark:bg-amber-950/30">
-          <span className="font-semibold">
-            {selectedIds.size} selecionada(s)
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const batch = sheets.filter((s) => selectedIds.has(s.id));
-                downloadJsonFile(
-                  `sgi-lote-${batch.length}.json`,
-                  exportSheetsBatchToJson(batch),
-                );
-              }}
-              className="inline-flex items-center gap-1 rounded bg-stone-800 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-stone-900"
-            >
-              <Download className="h-3 w-3" /> Exportar Lote
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setConfirmDeleteTarget({
-                  ids: Array.from(selectedIds),
-                  label: `${selectedIds.size} fichas selecionadas`,
-                })
-              }
-              className="inline-flex items-center gap-1 rounded bg-red-600 px-2 py-0.5 text-[11px] font-medium text-white hover:bg-red-700"
-            >
-              <Trash2 className="h-3 w-3" /> Excluir
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedIds(new Set())}
-              className="text-[11px] underline"
-            >
-              Limpar
+              <Star className={cn("h-3 w-3", onlyFavorites && "fill-current")} />
             </button>
           </div>
-        </div>
-      )}
 
-      {/* Lista densa e legível */}
-      <div className="space-y-1.5">
-        {filtered.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-stone-300 p-6 text-center text-stone-500 dark:border-slate-700 dark:text-slate-400">
-            Nenhuma ficha encontrada com os filtros atuais.
+          <div className="flex items-center gap-1">
+            <select
+              value={crFilter}
+              onChange={(e) => setCrFilter(e.target.value as typeof crFilter)}
+              aria-label="Filtrar por ND ou Nível"
+              className="rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-1.5 py-0.5 text-[11px] text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+            >
+              <option value="all">ND/Nível: Todos</option>
+              <option value="low">ND/Nível 0–1</option>
+              <option value="mid">ND/Nível 2–4</option>
+              <option value="high">ND/Nível 5–10</option>
+              <option value="epic">ND/Nível 11+</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              aria-label="Ordenar fichas"
+              className="rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-1.5 py-0.5 text-[11px] text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
+            >
+              <option value="name-asc">A → Z</option>
+              <option value="name-desc">Z → A</option>
+              <option value="cr-asc">Menor ND/Nível</option>
+              <option value="recent">Mais recentes</option>
+            </select>
           </div>
-        ) : (
-          filtered.map((sheet) => {
-            const thumb =
-              getResolvedImageSrcFromRef(sheet.tokenImage) ??
-              getResolvedImageSrcFromRef(sheet.portrait);
-            const typePt =
-              CREATURE_TYPE_LABELS_PT[sheet.creatureType.toUpperCase()] ??
-              sheet.creatureType;
+        </div>
 
-            return (
-              <div
-                key={sheet.id}
-                className="group flex items-center gap-2 rounded-lg border border-stone-300/80 bg-white/90 px-2 py-1.5 transition hover:border-amber-500/70 dark:border-slate-800 dark:bg-slate-900/80"
+        {/* Barra de seleção múltipla */}
+        {selectedIds.size > 0 && (
+          <div className="flex items-center justify-between rounded-lg border border-[var(--sgi-amber)]/45 bg-[var(--sgi-surface-elevated)] px-2.5 py-1.5">
+            <span className="sgi-num font-semibold text-[var(--sgi-amber)]">
+              {selectedIds.size} selecionada(s)
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const batch = sheets.filter((s) => selectedIds.has(s.id));
+                  downloadJsonFile(
+                    `sgi-lote-${batch.length}.json`,
+                    exportSheetsBatchToJson(batch),
+                  );
+                }}
+                className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
               >
-                <input
-                  type="checkbox"
-                  checked={selectedIds.has(sheet.id)}
-                  onChange={() => toggleSelection(sheet.id)}
-                  aria-label={`Selecionar ${sheet.name}`}
-                  className="shrink-0"
-                />
-
-                <div
-                  onClick={() => setViewingSheetId(sheet.id)}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-2"
-                >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-stone-300 bg-stone-100 dark:border-slate-700 dark:bg-slate-800">
-                    {thumb ? (
-                      <img
-                        src={thumb}
-                        alt={sheet.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Sparkles className="h-4 w-4 text-stone-400" />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-semibold text-stone-900 dark:text-slate-100">
-                        {sheet.name}
-                      </span>
-                      <Badge variant={sheet.kind}>
-                        {sheet.kind === "monster"
-                          ? "Monstro"
-                          : sheet.kind === "npc"
-                            ? "NPC"
-                            : "PJ"}
-                      </Badge>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500 dark:text-slate-400">
-                      <span className="truncate">{typePt}</span>
-                      <span>•</span>
-                      <span>
-                        {sheet.kind === "character"
-                          ? `Nv ${sheet.characterDetails?.level ?? 1}`
-                          : `ND ${sheet.challengeRating}`}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-blue-600 dark:text-blue-300">
-                        <Shield className="h-3 w-3" /> {sheet.armorClass.value}
-                      </span>
-                      <span className="inline-flex items-center gap-0.5 text-red-600 dark:text-red-400">
-                        <Heart className="h-3 w-3" /> {sheet.hitPoints.maximum}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Ações rápidas */}
-                <div className="flex shrink-0 items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => void toggleFavorite(sheet.id)}
-                    title={sheet.favorite ? "Remover favorito" : "Favoritar"}
-                    className="rounded p-1 hover:bg-stone-200 dark:hover:bg-slate-800"
-                  >
-                    <Star
-                      className={cn(
-                        "h-3.5 w-3.5",
-                        sheet.favorite
-                          ? "fill-amber-400 text-amber-500"
-                          : "text-stone-400",
-                      )}
-                    />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewingSheetId(sheet.id)}
-                    title="Visualizar ficha"
-                    className="rounded p-1 text-stone-600 hover:bg-stone-200 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <Eye className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingSheet(sheet)}
-                    title="Editar ficha"
-                    className="rounded p-1 text-stone-600 hover:bg-stone-200 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSpawnTarget(sheet);
-                      setSpawnCount(1);
-                    }}
-                    title="Invocar no mapa"
-                    className="inline-flex items-center gap-0.5 rounded bg-red-700/90 px-1.5 py-1 text-[11px] font-semibold text-white hover:bg-red-800"
-                  >
-                    <Users className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void duplicateSheet(sheet.id)}
-                    title="Duplicar ficha"
-                    className="rounded p-1 text-stone-600 hover:bg-stone-200 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadJsonFile(
-                        `${sanitizeSlugFilename(sheet.name)}.json`,
-                        exportSingleSheetToJson(sheet),
-                      )
-                    }
-                    title="Exportar JSON"
-                    className="rounded p-1 text-stone-600 hover:bg-stone-200 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!settings.ui.confirmDelete) {
-                        void deleteSheet(sheet.id);
-                      } else {
-                        setConfirmDeleteTarget({
-                          ids: [sheet.id],
-                          label: `"${sheet.name}"`,
-                        });
-                      }
-                    }}
-                    title="Excluir ficha"
-                    className="rounded p-1 text-red-600 hover:bg-red-500/10"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            );
-          })
+                <Download className="h-3 w-3" /> Exportar Lote
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfirmDeleteTarget({
+                    ids: Array.from(selectedIds),
+                    label: `${selectedIds.size} fichas selecionadas`,
+                  })
+                }
+                className="sgi-btn-press inline-flex items-center gap-1 rounded-md bg-[var(--sgi-crimson)] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
+              >
+                <Trash2 className="h-3 w-3" /> Excluir
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="text-[11px] text-[var(--sgi-muted)] underline hover:text-[var(--sgi-text)]"
+              >
+                Limpar
+              </button>
+            </div>
+          </div>
         )}
-      </div>
+
+        {/* Lista densa e legível */}
+        <div className="space-y-1.5">
+          {filtered.length === 0 ? (
+            <div className="space-y-2 rounded-xl border border-dashed border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)]/60 p-6 text-center text-[var(--sgi-muted)]">
+              <p>Nenhuma ficha encontrada com os filtros atuais.</p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearAllFilters}
+                  className="sgi-btn-press rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)] px-3 py-1 text-[11px] font-semibold text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </div>
+          ) : (
+            filtered.map((sheet) => {
+              const thumb =
+                getResolvedImageSrcFromRef(sheet.tokenImage) ??
+                getResolvedImageSrcFromRef(sheet.portrait);
+              const typePt =
+                CREATURE_TYPE_LABELS_PT[sheet.creatureType.toUpperCase()] ??
+                sheet.creatureType;
+
+              return (
+                <div
+                  key={sheet.id}
+                  className="group flex items-center gap-2 rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] px-2.5 py-2 transition-colors hover:border-[var(--sgi-crimson)]/60 hover:bg-[var(--sgi-surface-elevated)]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(sheet.id)}
+                    onChange={() => toggleSelection(sheet.id)}
+                    aria-label={`Selecionar ${sheet.name}`}
+                    className="shrink-0 accent-[var(--sgi-crimson)]"
+                  />
+
+                  <div
+                    onClick={() => setViewingSheetId(sheet.id)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)]">
+                      {thumb ? (
+                        <img
+                          src={thumb}
+                          alt={sheet.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <Sparkles className="h-4 w-4 text-[var(--sgi-muted)] opacity-60" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-semibold text-[var(--sgi-text)]">
+                          {sheet.name}
+                        </span>
+                        <Badge variant={sheet.kind}>
+                          {sheet.kind === "monster"
+                            ? "Monstro"
+                            : sheet.kind === "npc"
+                              ? "NPC"
+                              : "PJ"}
+                        </Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--sgi-muted)]">
+                        <span className="truncate">{typePt}</span>
+                        <span>•</span>
+                        <span className="sgi-num">
+                          {sheet.kind === "character"
+                            ? `Nv ${sheet.characterDetails?.level ?? 1}`
+                            : `ND ${sheet.challengeRating}`}
+                        </span>
+                        <span className="sgi-num inline-flex items-center gap-0.5 font-semibold text-[var(--sgi-cobalt)]">
+                          <Shield className="h-3 w-3" /> {sheet.armorClass.value}
+                        </span>
+                        <span className="sgi-num inline-flex items-center gap-0.5 font-semibold text-[var(--sgi-crimson-ink)]">
+                          <Heart className="h-3 w-3" /> {sheet.hitPoints.maximum}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Ações rápidas */}
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => void toggleFavorite(sheet.id)}
+                      title={sheet.favorite ? "Remover favorito" : "Favoritar"}
+                      className="sgi-btn-press rounded p-1 hover:bg-[var(--sgi-inset)]"
+                    >
+                      <Star
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          sheet.favorite
+                            ? "fill-[var(--sgi-amber)] text-[var(--sgi-amber)]"
+                            : "text-[var(--sgi-muted)]",
+                        )}
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewingSheetId(sheet.id)}
+                      title="Visualizar ficha"
+                      className="sgi-btn-press rounded p-1 text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingSheet(sheet)}
+                      title="Editar ficha"
+                      className="sgi-btn-press rounded p-1 text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
+                    >
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSpawnTarget(sheet);
+                        setSpawnCount(1);
+                      }}
+                      title="Invocar no mapa"
+                      className="sgi-btn-press inline-flex items-center gap-0.5 rounded-md bg-[var(--sgi-crimson)] px-1.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
+                    >
+                      <Users className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void duplicateSheet(sheet.id)}
+                      title="Duplicar ficha"
+                      className="sgi-btn-press rounded p-1 text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadJsonFile(
+                          `${sanitizeSlugFilename(sheet.name)}.json`,
+                          exportSingleSheetToJson(sheet),
+                        )
+                      }
+                      title="Exportar JSON"
+                      className="sgi-btn-press rounded p-1 text-[var(--sgi-muted)] hover:bg-[var(--sgi-inset)] hover:text-[var(--sgi-text)]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!settings.ui.confirmDelete) {
+                          void deleteSheet(sheet.id);
+                        } else {
+                          setConfirmDeleteTarget({
+                            ids: [sheet.id],
+                            label: `"${sheet.name}"`,
+                          });
+                        }
+                      }}
+                      title="Excluir ficha"
+                      className="sgi-btn-press rounded p-1 text-[var(--sgi-crimson-ink)] hover:bg-[var(--sgi-crimson)]/15"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
     );
   }
@@ -531,13 +585,18 @@ export function LibraryPanel({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSpawnTarget(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#090B0E]/75 p-4 backdrop-blur-[2px]"
         >
-          <div className="w-full max-w-xs rounded-xl border border-stone-300 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-            <h3 className="text-sm font-bold">
+          <div className="w-full max-w-xs rounded-xl border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)] p-4">
+            <h3 className="text-sm font-bold text-[var(--sgi-text)]">
               Invocar {spawnTarget.name}
             </h3>
-            <p className="mt-1 text-[11px] text-stone-500 dark:text-slate-400">
+            <p className="mt-1 text-[11px] text-[var(--sgi-muted)]">
               Cada cópia receberá uma instância independente de PV, CA e condições.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -547,10 +606,10 @@ export function LibraryPanel({
                   type="button"
                   onClick={() => setSpawnCount(qty)}
                   className={cn(
-                    "rounded-md border px-2.5 py-1 text-xs font-semibold",
+                    "sgi-btn-press sgi-num rounded-md border px-2.5 py-1 text-xs font-semibold",
                     spawnCount === qty
-                      ? "border-red-600 bg-red-600 text-white"
-                      : "border-stone-300 dark:border-slate-700",
+                      ? "border-[var(--sgi-crimson)] bg-[var(--sgi-crimson)] text-white"
+                      : "border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] text-[var(--sgi-text)] hover:bg-[var(--sgi-surface)]",
                   )}
                 >
                   {qty}×
@@ -558,7 +617,9 @@ export function LibraryPanel({
               ))}
             </div>
             <div className="mt-2.5 flex items-center gap-2">
-              <label className="text-xs font-medium">Quantidade:</label>
+              <label className="text-xs font-medium text-[var(--sgi-text)]">
+                Quantidade:
+              </label>
               <input
                 type="number"
                 min={1}
@@ -567,14 +628,14 @@ export function LibraryPanel({
                 onChange={(e) =>
                   setSpawnCount(Math.max(1, Math.min(50, Number(e.target.value) || 1)))
                 }
-                className="w-20 rounded border border-stone-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950"
+                className="sgi-num w-20 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-2 py-1 text-xs text-[var(--sgi-text)] focus:border-[var(--sgi-crimson)] focus:outline-none"
               />
             </div>
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setSpawnTarget(null)}
-                className="rounded border border-stone-300 px-3 py-1 text-xs dark:border-slate-700"
+                className="sgi-btn-press rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-3 py-1 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
               >
                 Cancelar
               </button>
@@ -585,7 +646,7 @@ export function LibraryPanel({
                   setSpawnTarget(null);
                   await spawnCreatures(target, spawnCount);
                 }}
-                className="rounded bg-red-700 px-3 py-1 text-xs font-semibold text-white hover:bg-red-800"
+                className="sgi-btn-press sgi-num rounded-md bg-[var(--sgi-crimson)] px-3 py-1 text-xs font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
               >
                 Invocar {spawnCount}×
               </button>

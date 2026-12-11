@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dices,
   Download,
@@ -7,7 +7,6 @@ import {
   Flame,
   Heart,
   Shield,
-  Sparkles,
   Swords,
   Zap,
 } from "lucide-react";
@@ -66,6 +65,10 @@ export function CreatureStatBlock({
   const [hpCmd, setHpCmd] = useState("");
   const showToast = useBestiaryStore((s) => s.showToast);
 
+  useEffect(() => {
+    setMode(defaultMode);
+  }, [defaultMode, sheet.id]);
+
   const actorName = instance?.individualName || sheet.name;
   const portraitUrl =
     getResolvedImageSrcFromRef(sheet.portrait) ??
@@ -93,6 +96,11 @@ export function CreatureStatBlock({
     CREATURE_TYPE_LABELS_PT[sheet.creatureType.toUpperCase()] ??
     sheet.creatureType;
   const passivePerc = getPassivePerception(sheet);
+  const hasExplicitPassivePerception = sheet.senses.some(
+    (s) =>
+      /percep[çc][aã]o\s+passiva/i.test(s) ||
+      /passive\s+perception/i.test(s),
+  );
   const initMod = getInitiativeModifier(sheet);
   const effectiveAc = instance ? instance.armorClass : sheet.armorClass.value;
   const effectiveMaxHp = instance ? instance.maxHp : sheet.hitPoints.maximum;
@@ -104,7 +112,9 @@ export function CreatureStatBlock({
     : sheet.hitPoints.temporary ?? 0;
 
   const proficientSaves = ABILITY_KEYS.filter((k) =>
-    sheet.savingThrows.some((s) => s.ability === k && (s.proficient || (s.bonus ?? 0) !== 0)),
+    sheet.savingThrows.some(
+      (s) => s.ability === k && (s.proficient || (s.bonus ?? 0) !== 0),
+    ),
   );
 
   const proficientSkills = DND5E_SKILLS.filter((sk) =>
@@ -123,11 +133,11 @@ export function CreatureStatBlock({
     if (list.length === 0) return null;
     return (
       <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 border-b border-red-800/40 pb-0.5 text-xs font-bold uppercase tracking-wider text-red-900 dark:border-red-500/40 dark:text-red-300">
+        <div className="flex items-center gap-1.5 border-b border-[var(--sgi-crimson)]/45 pb-0.5 text-[11px] font-bold uppercase tracking-[0.07em] text-[var(--sgi-crimson-ink)]">
           {icon}
           <span>{title}</span>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {list.map((feat) => {
             const used = instance?.consumedResources[feat.id] ?? 0;
             const maxUses = feat.maxUses ?? null;
@@ -137,11 +147,11 @@ export function CreatureStatBlock({
             return (
               <div
                 key={feat.id}
-                className="rounded-md border border-stone-200/80 bg-white/70 p-2 text-xs dark:border-slate-800 dark:bg-slate-900/60"
+                className="rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-2.5 text-xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-bold text-stone-900 dark:text-slate-100">
+                    <span className="font-bold text-[var(--sgi-text)]">
                       {feat.name}
                     </span>
                     {feat.usageFrequency && (
@@ -159,7 +169,7 @@ export function CreatureStatBlock({
 
                   <div className="flex flex-wrap items-center gap-1">
                     {maxUses !== null && maxUses > 0 && (
-                      <div className="flex items-center gap-1 rounded border border-stone-300 px-1.5 py-0.5 text-[11px] dark:border-slate-700">
+                      <div className="sgi-num flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-1.5 py-0.5 text-[11px]">
                         <span>
                           Usos: {remaining}/{maxUses}
                         </span>
@@ -169,7 +179,7 @@ export function CreatureStatBlock({
                               type="button"
                               onClick={() => onConsumeResource(feat.id, 1)}
                               disabled={remaining === 0}
-                              className="rounded bg-stone-200 px-1 font-bold hover:bg-stone-300 disabled:opacity-40 dark:bg-slate-700"
+                              className="sgi-btn-press rounded bg-[var(--sgi-surface-elevated)] px-1 font-bold hover:bg-[var(--sgi-border)] disabled:opacity-40"
                               title="Gastar 1 uso"
                             >
                               -
@@ -178,7 +188,7 @@ export function CreatureStatBlock({
                               type="button"
                               onClick={() => onConsumeResource(feat.id, -1)}
                               disabled={used === 0}
-                              className="rounded bg-stone-200 px-1 font-bold hover:bg-stone-300 disabled:opacity-40 dark:bg-slate-700"
+                              className="sgi-btn-press rounded bg-[var(--sgi-surface-elevated)] px-1 font-bold hover:bg-[var(--sgi-border)] disabled:opacity-40"
                               title="Recuperar 1 uso"
                             >
                               +
@@ -197,7 +207,7 @@ export function CreatureStatBlock({
                             `1d20${formatSigned(feat.attackBonus!)}`,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded bg-red-700 px-1.5 py-0.5 text-[11px] font-semibold text-white hover:bg-red-800"
+                        className="sgi-btn-press sgi-num inline-flex items-center gap-1 rounded-md bg-[var(--sgi-crimson)] px-1.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[var(--sgi-crimson-hover)]"
                         title="Rolar jogada de ataque"
                       >
                         <Swords className="h-3 w-3" />
@@ -215,7 +225,7 @@ export function CreatureStatBlock({
                             dmg.formula,
                           )
                         }
-                        className="inline-flex items-center gap-1 rounded bg-amber-700 px-1.5 py-0.5 text-[11px] font-semibold text-white hover:bg-amber-800"
+                        className="sgi-btn-press sgi-num inline-flex items-center gap-1 rounded-md bg-[#B87C22] px-1.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#9F6A1A]"
                         title={`Rolar dano ${dmg.type}`}
                       >
                         <Flame className="h-3 w-3" />
@@ -226,13 +236,13 @@ export function CreatureStatBlock({
                 </div>
 
                 {feat.description && (
-                  <p className="mt-1 whitespace-pre-line text-[12px] leading-snug text-stone-700 dark:text-slate-300">
+                  <p className="mt-1 whitespace-pre-line text-[12px] leading-snug text-[var(--sgi-text)] opacity-90">
                     {feat.description}
                   </p>
                 )}
 
                 {feat.extraRules && (
-                  <p className="mt-1 text-[11px] italic text-stone-500 dark:text-slate-400">
+                  <p className="mt-1 text-[11px] italic text-[var(--sgi-muted)]">
                     {feat.extraRules}
                   </p>
                 )}
@@ -245,20 +255,20 @@ export function CreatureStatBlock({
   };
 
   return (
-    <div className="space-y-3 text-stone-900 dark:text-slate-100">
+    <div className="space-y-3 text-[var(--sgi-text)]">
       {/* Cabeçalho estilo Stat Block */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-red-800/70 pb-2.5 dark:border-red-500/60">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 border-b-2 border-[var(--sgi-crimson)]/65 pb-2.5">
         <div className="flex items-start gap-2.5">
           {portraitUrl && (
             <img
               src={portraitUrl}
               alt={actorName}
-              className="h-14 w-14 shrink-0 rounded-lg border border-stone-300 object-cover dark:border-slate-700"
+              className="h-13 w-13 shrink-0 rounded-lg border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] object-cover"
             />
           )}
           <div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className="text-lg font-extrabold tracking-tight text-red-900 dark:text-red-300">
+              <h2 className="text-lg font-extrabold tracking-tight text-[var(--sgi-crimson-ink)]">
                 {actorName}
               </h2>
               <Badge variant={sheet.kind}>
@@ -268,16 +278,16 @@ export function CreatureStatBlock({
                     ? "NPC"
                     : "Personagem"}
               </Badge>
-              <Badge variant="default">
+              <Badge variant="default" className="sgi-num">
                 {sheet.ruleset === "dnd5e-2024" ? "2024" : "2014"}
               </Badge>
             </div>
             {sheet.alias && (
-              <div className="text-xs italic text-stone-600 dark:text-slate-400">
+              <div className="text-xs italic text-[var(--sgi-muted)]">
                 {sheet.alias}
               </div>
             )}
-            <div className="text-xs italic text-stone-600 dark:text-slate-300">
+            <div className="text-xs italic text-[var(--sgi-muted)]">
               {typeLabel} {sizeLabel}
               {sheet.subtype ? ` (${sheet.subtype})` : ""}, {sheet.alignment}
             </div>
@@ -285,15 +295,15 @@ export function CreatureStatBlock({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex rounded-md border border-stone-300 bg-stone-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+          <div className="inline-flex rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] p-0.5">
             <button
               type="button"
               onClick={() => setMode("compact")}
               className={cn(
-                "rounded px-2 py-0.5 text-[11px] font-semibold",
+                "sgi-btn-press rounded px-2 py-0.5 text-[11px] font-semibold",
                 mode === "compact"
-                  ? "bg-white text-stone-950 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "text-stone-600 dark:text-slate-400",
+                  ? "bg-[var(--sgi-surface-elevated)] text-[var(--sgi-text)]"
+                  : "text-[var(--sgi-muted)] hover:text-[var(--sgi-text)]",
               )}
             >
               Compacto
@@ -302,10 +312,10 @@ export function CreatureStatBlock({
               type="button"
               onClick={() => setMode("full")}
               className={cn(
-                "rounded px-2 py-0.5 text-[11px] font-semibold",
+                "sgi-btn-press rounded px-2 py-0.5 text-[11px] font-semibold",
                 mode === "full"
-                  ? "bg-white text-stone-950 shadow-sm dark:bg-slate-700 dark:text-white"
-                  : "text-stone-600 dark:text-slate-400",
+                  ? "bg-[var(--sgi-surface-elevated)] text-[var(--sgi-text)]"
+                  : "text-[var(--sgi-muted)] hover:text-[var(--sgi-text)]",
               )}
             >
               Completo
@@ -316,7 +326,7 @@ export function CreatureStatBlock({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+              className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
             >
               <Edit3 className="h-3.5 w-3.5" />
               Editar
@@ -332,7 +342,7 @@ export function CreatureStatBlock({
               )
             }
             title="Exportar ficha JSON"
-            className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2 py-1 text-xs font-medium hover:bg-stone-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+            className="sgi-btn-press inline-flex items-center gap-1 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface-elevated)] px-2 py-1 text-xs font-medium text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
           >
             <Download className="h-3.5 w-3.5" />
             JSON
@@ -342,18 +352,18 @@ export function CreatureStatBlock({
 
       {/* Controles rápidos de instância (quando vinculada a token) */}
       {instance && onHpCommand && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-50/70 p-2 dark:bg-slate-900/80">
-          <div className="flex items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1 font-bold text-red-700 dark:text-red-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--sgi-amber)]/35 bg-[var(--sgi-surface-elevated)] p-2">
+          <div className="sgi-num flex items-center gap-3 text-xs">
+            <span className="inline-flex items-center gap-1 font-bold text-[var(--sgi-crimson-ink)]">
               <Heart className="h-3.5 w-3.5" />
               {effectiveCurrentHp}/{effectiveMaxHp}
             </span>
             {effectiveTempHp > 0 && (
-              <span className="rounded bg-sky-600/20 px-1.5 py-0.5 font-semibold text-sky-700 dark:text-sky-300">
+              <span className="rounded bg-[var(--sgi-cobalt)]/15 px-1.5 py-0.5 font-semibold text-[var(--sgi-cobalt)]">
                 +{effectiveTempHp} Temp
               </span>
             )}
-            <span className="inline-flex items-center gap-1 font-bold text-blue-700 dark:text-blue-300">
+            <span className="inline-flex items-center gap-1 font-bold text-[var(--sgi-cobalt)]">
               <Shield className="h-3.5 w-3.5" />
               CA {effectiveAc}
             </span>
@@ -371,14 +381,14 @@ export function CreatureStatBlock({
             <button
               type="button"
               onClick={() => onHpCommand("-5")}
-              className="rounded bg-red-600/90 px-1.5 py-0.5 text-[11px] font-bold text-white hover:bg-red-700"
+              className="sgi-btn-press sgi-num rounded bg-[var(--sgi-crimson)] px-1.5 py-0.5 text-[11px] font-bold text-white hover:bg-[var(--sgi-crimson-hover)]"
             >
               -5
             </button>
             <button
               type="button"
               onClick={() => onHpCommand("-1")}
-              className="rounded bg-red-600/80 px-1.5 py-0.5 text-[11px] font-bold text-white hover:bg-red-700"
+              className="sgi-btn-press sgi-num rounded bg-[var(--sgi-crimson)]/85 px-1.5 py-0.5 text-[11px] font-bold text-white hover:bg-[var(--sgi-crimson)]"
             >
               -1
             </button>
@@ -387,18 +397,18 @@ export function CreatureStatBlock({
               value={hpCmd}
               onChange={(e) => setHpCmd(e.target.value)}
               placeholder="-8 / +5 / 15"
-              className="w-24 rounded border border-stone-300 bg-white px-1.5 py-0.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              className="sgi-num w-24 rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-inset)] px-1.5 py-0.5 text-xs text-[var(--sgi-text)] placeholder:text-[var(--sgi-muted)] focus:border-[var(--sgi-crimson)] focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded bg-stone-800 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-stone-900 dark:bg-slate-700"
+              className="sgi-btn-press rounded-md border border-[var(--sgi-border-strong)] bg-[var(--sgi-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--sgi-text)] hover:bg-[var(--sgi-inset)]"
             >
               Aplicar
             </button>
             <button
               type="button"
               onClick={() => onHpCommand("+5")}
-              className="rounded bg-emerald-600/90 px-1.5 py-0.5 text-[11px] font-bold text-white hover:bg-emerald-700"
+              className="sgi-btn-press sgi-num rounded bg-[var(--sgi-emerald)] px-1.5 py-0.5 text-[11px] font-bold text-white hover:opacity-90"
             >
               +5
             </button>
@@ -407,43 +417,43 @@ export function CreatureStatBlock({
       )}
 
       {/* Bloco 2: CA, PV, Deslocamento, Iniciativa */}
-      <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-stone-300/80 bg-white/75 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-2.5 text-xs sm:grid-cols-2">
         <div>
-          <span className="font-bold text-red-900 dark:text-red-300">
+          <span className="font-bold text-[var(--sgi-crimson-ink)]">
             Classe de Armadura:{" "}
           </span>
-          <span className="font-semibold">{effectiveAc}</span>
+          <span className="sgi-num font-semibold">{effectiveAc}</span>
           {sheet.armorClass.description && (
-            <span className="text-stone-600 dark:text-slate-400">
+            <span className="text-[var(--sgi-muted)]">
               {" "}
               ({sheet.armorClass.description})
             </span>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-bold text-red-900 dark:text-red-300">
+          <span className="font-bold text-[var(--sgi-crimson-ink)]">
             Pontos de Vida:{" "}
           </span>
-          <span className="font-semibold">{effectiveMaxHp}</span>
+          <span className="sgi-num font-semibold">{effectiveMaxHp}</span>
           {sheet.hitPoints.formula && (
             <button
               type="button"
               onClick={() => rollExpr("Dados de Vida", sheet.hitPoints.formula)}
-              className="inline-flex items-center gap-0.5 rounded bg-stone-200/80 px-1.5 py-0.5 text-[11px] hover:bg-stone-300 dark:bg-slate-800 dark:hover:bg-slate-700"
+              className="sgi-btn-press sgi-num inline-flex items-center gap-1 rounded border border-[var(--sgi-border)] bg-[var(--sgi-inset)] px-1.5 py-0.5 text-[11px] text-[var(--sgi-text)] hover:border-[var(--sgi-border-strong)]"
               title="Rolar fórmula de PV"
             >
-              <Dices className="h-3 w-3" />({sheet.hitPoints.formula})
+              <Dices className="h-3 w-3 text-[var(--sgi-amber)]" />({sheet.hitPoints.formula})
             </button>
           )}
         </div>
         <div>
-          <span className="font-bold text-red-900 dark:text-red-300">
+          <span className="font-bold text-[var(--sgi-crimson-ink)]">
             Deslocamento:{" "}
           </span>
           <span>{formatSpeedSummary(sheet)}</span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="font-bold text-red-900 dark:text-red-300">
+          <span className="font-bold text-[var(--sgi-crimson-ink)]">
             Iniciativa:{" "}
           </span>
           <button
@@ -451,13 +461,13 @@ export function CreatureStatBlock({
             onClick={() =>
               rollExpr("Iniciativa", `1d20${formatSigned(initMod)}`)
             }
-            className="inline-flex items-center gap-1 rounded bg-stone-200/80 px-1.5 py-0.5 font-semibold hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-amber-900/40"
+            className="sgi-btn-press sgi-num inline-flex items-center gap-1 rounded border border-[var(--sgi-border)] bg-[var(--sgi-inset)] px-1.5 py-0.5 font-semibold hover:border-[var(--sgi-amber)]"
             title="Rolar Iniciativa"
           >
-            <Zap className="h-3 w-3 text-amber-500" />
+            <Zap className="h-3 w-3 text-[var(--sgi-amber)]" />
             {formatSigned(initMod)}
           </button>
-          <span className="text-stone-500 dark:text-slate-400">
+          <span className="sgi-num text-[var(--sgi-muted)]">
             • Prof: +{sheet.proficiencyBonus}
           </span>
         </div>
@@ -482,15 +492,15 @@ export function CreatureStatBlock({
                 )
               }
               title={`Rolar teste de ${ABILITY_LABELS_PT[key].full}`}
-              className="flex flex-col items-center rounded-lg border border-stone-300/80 bg-white/80 px-1 py-1.5 text-center transition hover:border-amber-500 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-900/80 dark:hover:border-amber-500 dark:hover:bg-slate-800"
+              className="sgi-btn-press flex flex-col items-center rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] px-1 py-1.5 text-center transition hover:border-[var(--sgi-crimson)] hover:bg-[var(--sgi-surface-elevated)]"
             >
-              <span className="text-[10px] font-bold uppercase text-red-900 dark:text-red-300">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--sgi-crimson-ink)]">
                 {ABILITY_LABELS_PT[key].short}
               </span>
-              <span className="text-sm font-extrabold">
+              <span className="sgi-num text-sm font-extrabold text-[var(--sgi-text)]">
                 {formatSigned(mod)}
               </span>
-              <span className="text-[11px] text-stone-500 dark:text-slate-400">
+              <span className="sgi-num text-[11px] text-[var(--sgi-muted)]">
                 ({score})
               </span>
             </button>
@@ -499,10 +509,10 @@ export function CreatureStatBlock({
       </div>
 
       {/* Bloco 4 & 5: Resistências, Perícias, Sentidos, Idiomas, ND */}
-      <div className="space-y-1 rounded-lg border border-stone-300/80 bg-white/75 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="space-y-1.5 rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-2.5 text-xs">
         {proficientSaves.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-bold text-red-900 dark:text-red-300">
+            <span className="font-bold text-[var(--sgi-crimson-ink)]">
               Testes de Resistência:
             </span>
             {proficientSaves.map((ab) => {
@@ -517,7 +527,7 @@ export function CreatureStatBlock({
                       `1d20${formatSigned(mod)}`,
                     )
                   }
-                  className="rounded bg-stone-200/80 px-1.5 py-0.5 font-medium hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-amber-900/40"
+                  className="sgi-btn-press sgi-num rounded border border-[var(--sgi-border)] bg-[var(--sgi-inset)] px-1.5 py-0.5 font-medium hover:border-[var(--sgi-amber)]"
                 >
                   {ABILITY_LABELS_PT[ab].short} {formatSigned(mod)}
                 </button>
@@ -528,7 +538,7 @@ export function CreatureStatBlock({
 
         {proficientSkills.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-bold text-red-900 dark:text-red-300">
+            <span className="font-bold text-[var(--sgi-crimson-ink)]">
               Perícias:
             </span>
             {proficientSkills.map((sk) => {
@@ -540,7 +550,7 @@ export function CreatureStatBlock({
                   onClick={() =>
                     rollExpr(sk.label, `1d20${formatSigned(mod)}`)
                   }
-                  className="rounded bg-stone-200/80 px-1.5 py-0.5 font-medium hover:bg-amber-200 dark:bg-slate-800 dark:hover:bg-amber-900/40"
+                  className="sgi-btn-press sgi-num rounded border border-[var(--sgi-border)] bg-[var(--sgi-inset)] px-1.5 py-0.5 font-medium hover:border-[var(--sgi-amber)]"
                 >
                   {sk.label} {formatSigned(mod)}
                 </button>
@@ -553,7 +563,7 @@ export function CreatureStatBlock({
           <>
             {sheet.damageVulnerabilities.length > 0 && (
               <div>
-                <strong className="text-red-900 dark:text-red-300">
+                <strong className="text-[var(--sgi-crimson-ink)]">
                   Vulnerabilidades:{" "}
                 </strong>
                 {sheet.damageVulnerabilities.join(", ")}
@@ -561,7 +571,7 @@ export function CreatureStatBlock({
             )}
             {sheet.damageResistances.length > 0 && (
               <div>
-                <strong className="text-red-900 dark:text-red-300">
+                <strong className="text-[var(--sgi-crimson-ink)]">
                   Resistências a Dano:{" "}
                 </strong>
                 {sheet.damageResistances.join(", ")}
@@ -569,7 +579,7 @@ export function CreatureStatBlock({
             )}
             {sheet.damageImmunities.length > 0 && (
               <div>
-                <strong className="text-red-900 dark:text-red-300">
+                <strong className="text-[var(--sgi-crimson-ink)]">
                   Imunidades a Dano:{" "}
                 </strong>
                 {sheet.damageImmunities.join(", ")}
@@ -577,7 +587,7 @@ export function CreatureStatBlock({
             )}
             {sheet.conditionImmunities.length > 0 && (
               <div>
-                <strong className="text-red-900 dark:text-red-300">
+                <strong className="text-[var(--sgi-crimson-ink)]">
                   Imunidades a Condições:{" "}
                 </strong>
                 {sheet.conditionImmunities.join(", ")}
@@ -587,18 +597,23 @@ export function CreatureStatBlock({
         )}
 
         <div>
-          <strong className="text-red-900 dark:text-red-300">Sentidos: </strong>
-          {sheet.senses.length > 0 ? `${sheet.senses.join(", ")}, ` : ""}
-          Percepção passiva {passivePerc}
+          <strong className="text-[var(--sgi-crimson-ink)]">Sentidos: </strong>
+          {sheet.senses.length > 0 ? sheet.senses.join(", ") : ""}
+          {!hasExplicitPassivePerception && (
+            <>
+              {sheet.senses.length > 0 ? ", " : ""}
+              Percepção passiva {passivePerc}
+            </>
+          )}
         </div>
 
         <div className="flex flex-wrap justify-between gap-2">
           <div>
-            <strong className="text-red-900 dark:text-red-300">Idiomas: </strong>
+            <strong className="text-[var(--sgi-crimson-ink)]">Idiomas: </strong>
             {sheet.languages.length > 0 ? sheet.languages.join(", ") : "—"}
           </div>
-          <div>
-            <strong className="text-red-900 dark:text-red-300">
+          <div className="sgi-num">
+            <strong className="font-sans text-[var(--sgi-crimson-ink)]">
               {sheet.kind === "character" ? "Nível: " : "ND: "}
             </strong>
             {sheet.kind === "character"
@@ -621,12 +636,8 @@ export function CreatureStatBlock({
         <>
           {renderFeatureBlock("Ações de Covil", sheet.lairActions)}
           {renderFeatureBlock("Habilidades Míticas", sheet.mythicActions)}
-          {renderFeatureBlock(
-            "Magias",
-            sheet.spells,
-            <Sparkles className="h-3.5 w-3.5" />,
-          )}
-          {renderFeatureBlock("Recursos Limitados", sheet.resources)}
+          {renderFeatureBlock("Magias", sheet.spells)}
+          {renderFeatureBlock("Recursos & Cargas", sheet.resources)}
           {renderFeatureBlock("Equipamentos", sheet.equipment)}
           {renderFeatureBlock("Habilidades Personalizadas", sheet.customFeatures)}
         </>
@@ -656,7 +667,7 @@ export function CreatureStatBlock({
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-2 text-[11px]">
+            <div className="sgi-num flex flex-wrap gap-2.5 text-[11px] text-[var(--sgi-muted)]">
               <span>PC: {sheet.characterDetails.currency.cp}</span>
               <span>PP: {sheet.characterDetails.currency.sp}</span>
               <span>PE: {sheet.characterDetails.currency.ep}</span>
@@ -667,7 +678,7 @@ export function CreatureStatBlock({
             {sheet.characterDetails.inventory.length > 0 && (
               <div className="space-y-1">
                 <div className="font-semibold">Inventário</div>
-                <ul className="list-inside list-disc space-y-0.5">
+                <ul className="list-inside list-disc space-y-0.5 text-[var(--sgi-muted)]">
                   {sheet.characterDetails.inventory.map((it) => (
                     <li key={it.id}>
                       {it.quantity}× {it.name}
@@ -685,29 +696,33 @@ export function CreatureStatBlock({
       {mode === "full" && (
         <div className="space-y-2 text-xs">
           {sheet.description && (
-            <div className="rounded-lg border border-stone-200 bg-white/60 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="mb-1 font-semibold text-stone-700 dark:text-slate-300">
+            <div className="rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-2.5">
+              <div className="mb-1 font-semibold text-[var(--sgi-text)]">
                 Descrição
               </div>
-              <p className="whitespace-pre-line text-stone-600 dark:text-slate-400">
+              <p className="whitespace-pre-line text-[var(--sgi-muted)]">
                 {sheet.description}
               </p>
             </div>
           )}
 
           {sheet.notes.public && (
-            <div className="rounded-lg border border-stone-200 bg-white/60 p-2.5 dark:border-slate-800 dark:bg-slate-900/50">
-              <div className="mb-1 font-semibold">Notas Públicas</div>
-              <p className="whitespace-pre-line">{sheet.notes.public}</p>
+            <div className="rounded-lg border border-[var(--sgi-border)] bg-[var(--sgi-surface)] p-2.5">
+              <div className="mb-1 font-semibold text-[var(--sgi-text)]">
+                Notas Públicas
+              </div>
+              <p className="whitespace-pre-line text-[var(--sgi-muted)]">
+                {sheet.notes.public}
+              </p>
             </div>
           )}
 
           {viewerRole === "GM" && sheet.notes.gm && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-50/70 p-2.5 dark:bg-amber-950/20">
-              <div className="mb-1 flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
+            <div className="rounded-lg border border-[var(--sgi-amber)]/45 border-l-4 border-l-[var(--sgi-amber)] bg-[var(--sgi-surface)] p-2.5">
+              <div className="mb-1 flex items-center gap-1 font-semibold text-[var(--sgi-amber)]">
                 <EyeOff className="h-3.5 w-3.5" /> Notas Privadas do Mestre
               </div>
-              <p className="whitespace-pre-line text-amber-950 dark:text-amber-100">
+              <p className="whitespace-pre-line text-[var(--sgi-text)] opacity-90">
                 {sheet.notes.gm}
               </p>
             </div>
@@ -717,7 +732,7 @@ export function CreatureStatBlock({
             title={`Diferenças do conjunto de regras (${sheet.ruleset})`}
             defaultOpen={false}
           >
-            <ul className="list-inside list-disc space-y-1 text-[11px] text-stone-600 dark:text-slate-400">
+            <ul className="list-inside list-disc space-y-1 text-[11px] text-[var(--sgi-muted)]">
               {getRulesetNotes(sheet.ruleset).map((n, i) => (
                 <li key={i}>{n}</li>
               ))}
